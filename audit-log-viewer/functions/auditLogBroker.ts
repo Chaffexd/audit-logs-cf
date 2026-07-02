@@ -8,6 +8,14 @@ import { S3Client, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/clien
 import { STSClient, AssumeRoleCommand } from '@aws-sdk/client-sts';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FetchHttpHandler } from '@smithy/fetch-http-handler';
+import { DOMParser, Node as XmlNode } from '@xmldom/xmldom';
+
+// The Contentful Functions runtime has no DOM globals; the AWS SDK's browser
+// build needs DOMParser and Node (node-type constants) to deserialize S3's
+// XML responses.
+const g = globalThis as { DOMParser?: unknown; Node?: unknown };
+g.DOMParser ??= DOMParser;
+g.Node ??= XmlNode;
 
 type SpikeParams = {
   bucketName: string;
