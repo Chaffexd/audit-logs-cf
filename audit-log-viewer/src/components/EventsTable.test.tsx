@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { AuditEvent } from '../lib/events';
 import { EventsTable } from './EventsTable';
@@ -36,7 +36,15 @@ describe('EventsTable', () => {
   it('clamps the page when events shrink below the current offset', () => {
     const many = Array.from({ length: 30 }, (_, i) => ev({ entityId: `e${i}` }));
     const { rerender } = render(<EventsTable events={many} />);
-    // Simulate being on page 2 by shrinking the list after pagination existed:
+
+    // Advance to page 2 (0-indexed page 1) via the Forma 36 Pagination next-page control.
+    fireEvent.click(screen.getByRole('button', { name: 'To next page' }));
+
+    // Page 2 shows the remaining 5 events (e25..e29).
+    expect(screen.getByText(/e25/)).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(6); // header + 5 remaining rows
+
+    // Shrinking events below the current page's offset must clamp back into range.
     rerender(<EventsTable events={many.slice(0, 3)} />);
     expect(screen.getAllByRole('row')).toHaveLength(4); // header + 3 visible rows
   });
