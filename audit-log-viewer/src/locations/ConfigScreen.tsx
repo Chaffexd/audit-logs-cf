@@ -1,67 +1,201 @@
-import { useCallback, useState, useEffect } from 'react';
-import { ConfigAppSDK } from '@contentful/app-sdk';
-import { Heading, Form, Paragraph, Flex } from '@contentful/f36-components';
-import { css } from 'emotion';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Accordion,
+  Box,
+  Flex,
+  FormControl,
+  Heading,
+  Note,
+  Text,
+  TextInput,
+} from '@contentful/f36-components';
+import type { ConfigAppSDK } from '@contentful/app-sdk';
 import { useSDK } from '@contentful/react-apps-toolkit';
+import { buildParametersOnSave, EGRESS_IPS, type ConfigFormState } from '../lib/configParams';
 
-export interface AppInstallationParameters {}
+const EMPTY: ConfigFormState = {
+  bucketName: '',
+  region: '',
+  prefix: '',
+  roleArn: '',
+  externalId: '',
+  awsAccessKeyId: '',
+  awsSecretAccessKey: '',
+};
+
+const iamPolicy = (bucket: string) =>
+  JSON.stringify(
+    {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Action: 's3:ListBucket',
+          Resource: `arn:aws:s3:::${bucket || '<bucket>'}`,
+        },
+        {
+          Effect: 'Allow',
+          Action: 's3:GetObject',
+          Resource: `arn:aws:s3:::${bucket || '<bucket>'}/*contentful-audit-*`,
+        },
+      ],
+    },
+    null,
+    2,
+  );
+
+const corsRule = JSON.stringify(
+  [
+    {
+      AllowedHeaders: ['*'],
+      AllowedMethods: ['GET', 'HEAD'],
+      AllowedOrigins: ['https://app.contentful.com', 'http://localhost:3000'],
+      ExposeHeaders: [],
+      MaxAgeSeconds: 3000,
+    },
+  ],
+  null,
+  2,
+);
+
+const Code = ({ children }: { children: string }) => (
+  <pre
+    style={{
+      background: '#F7F9FA',
+      border: '1px solid #E7EBEE',
+      borderRadius: 6,
+      padding: 12,
+      fontSize: 12,
+      overflowX: 'auto',
+      whiteSpace: 'pre-wrap',
+    }}
+  >
+    {children}
+  </pre>
+);
 
 const ConfigScreen = () => {
-  const [parameters, setParameters] = useState<AppInstallationParameters>({});
   const sdk = useSDK<ConfigAppSDK>();
-  /*
-     To use the cma, access it as follows.
-     If it is not needed, you can remove the next line.
-  */
-  // const cma = sdk.cma;
+  const [form, setForm] = useState<ConfigFormState>(EMPTY);
+  const [saved, setSaved] = useState<Record<string, unknown>>({});
 
   const onConfigure = useCallback(async () => {
-    // This method will be called when a user clicks on "Install"
-    // or "Save" in the configuration screen.
-    // for more details see https://www.contentful.com/developers/docs/extensibility/ui-extensions/sdk-reference/#register-an-app-configuration-hook
-
-    // Get current the state of EditorInterface and other entities
-    // related to this app installation
     const currentState = await sdk.app.getCurrentState();
-
-    return {
-      // Parameters to be persisted as the app configuration.
-      parameters,
-      // In case you don't want to submit any update to app
-      // locations, you can just pass the currentState as is
-      targetState: currentState,
-    };
-  }, [parameters, sdk]);
+    return { parameters: buildParametersOnSave(form, saved), targetState: currentState };
+  }, [form, saved, sdk]);
 
   useEffect(() => {
-    // `onConfigure` allows to configure a callback to be
-    // invoked when a user attempts to install the app or update
-    // its configuration.
     sdk.app.onConfigure(() => onConfigure());
   }, [sdk, onConfigure]);
 
   useEffect(() => {
     (async () => {
-      // Get current parameters of the app.
-      // If the app is not installed yet, `parameters` will be `null`.
-      const currentParameters: AppInstallationParameters | null = await sdk.app.getParameters();
-
-      if (currentParameters) {
-        setParameters(currentParameters);
+      const current = (await sdk.app.getParameters()) as Record<string, string> | null;
+      if (current) {
+        setSaved(current);
+        setForm({
+          ...EMPTY,
+          bucketName: current.bucketName ?? '',
+          region: current.region ?? '',
+          prefix: current.prefix ?? '',
+          roleArn: current.roleArn ?? '',
+          externalId: current.externalId ?? '',
+          // secrets stay blank — placeholder tells the installer a value is stored
+        });
       }
-
-      // Once preparation has finished, call `setReady` to hide
-      // the loading screen and present the app to a user.
       sdk.app.setReady();
     })();
   }, [sdk]);
 
+  const set = (key: keyof ConfigFormState) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+  const hasSavedSecret = (key: string) => typeof saved[key] === 'string' && saved[key] !== '';
+
   return (
-    <Flex flexDirection="column" className={css({ margin: '80px', maxWidth: '800px' })}>
-      <Form>
-        <Heading>App Config</Heading>
-        <Paragraph>Welcome to your contentful app. This is your config page.</Paragraph>
-      </Form>
+    <Flex justifyContent="center">
+      <Box padding="spacingXl" style={{ maxWidth: 720, width: '100%' }}>
+        <Heading as="h1">Audit Log Viewer configuration</Heading>
+        <Note variant="primary" title="Security model">
+          AWS credentials are stored as secure installation parameters and are only readable by
+          the app&apos;s server-side Function. The browser only ever receives short-lived,
+          read-only pre-signed URLs.
+        </Note>
+
+        <FormControl isRequired marginTop="spacingL">
+          <FormControl.Label>S3 bucket name</FormControl.Label>
+          <TextInput value={form.bucketName} onChange={set('bucketName')} />
+        </FormControl>
+        <FormControl isRequired>
+          <FormControl.Label>AWS region</FormControl.Label>
+          <TextInput value={form.region} onChange={set('region')} placeholder="eu-west-1" />
+        </FormControl>
+        <FormControl>
+          <FormControl.Label>Key prefix (optional)</FormControl.Label>
+          <TextInput value={form.prefix} onChange={set('prefix')} placeholder="audit/" />
+          <FormControl.HelpText>
+            Only needed if your audit files live under a folder. Must end with /
+          </FormControl.HelpText>
+        </FormControl>
+        <FormControl isRequired>
+          <FormControl.Label>AWS access key ID</FormControl.Label>
+          <TextInput
+            value={form.awsAccessKeyId}
+            onChange={set('awsAccessKeyId')}
+            type="password"
+            placeholder={hasSavedSecret('awsAccessKeyId') ? '••••••••  (saved)' : ''}
+          />
+        </FormControl>
+        <FormControl isRequired>
+          <FormControl.Label>AWS secret access key</FormControl.Label>
+          <TextInput
+            value={form.awsSecretAccessKey}
+            onChange={set('awsSecretAccessKey')}
+            type="password"
+            placeholder={hasSavedSecret('awsSecretAccessKey') ? '••••••••  (saved)' : ''}
+          />
+          <FormControl.HelpText>
+            Stored as a secure parameter — never sent to the browser after saving.
+          </FormControl.HelpText>
+        </FormControl>
+        <FormControl>
+          <FormControl.Label>IAM role ARN to assume (optional, recommended)</FormControl.Label>
+          <TextInput
+            value={form.roleArn}
+            onChange={set('roleArn')}
+            placeholder="arn:aws:iam::123456789012:role/contentful-audit-log-reader"
+          />
+        </FormControl>
+        <FormControl>
+          <FormControl.Label>STS external ID (optional)</FormControl.Label>
+          <TextInput value={form.externalId} onChange={set('externalId')} />
+        </FormControl>
+
+        <Accordion>
+          <Accordion.Item title="AWS setup — read-only IAM policy">
+            <Text>
+              Attach this policy to the IAM role (or directly to the IAM user if not using a
+              role):
+            </Text>
+            <Code>{iamPolicy(form.bucketName)}</Code>
+          </Accordion.Item>
+          <Accordion.Item title="Bucket CORS (required)">
+            <Text>
+              The browser downloads log files via pre-signed URLs, so the bucket must allow GET
+              from the Contentful web app origin:
+            </Text>
+            <Code>{corsRule}</Code>
+          </Accordion.Item>
+          <Accordion.Item title="Function egress IPs (optional allowlisting)">
+            <Text>
+              The server-side Function always calls AWS from these static IPs. You can restrict
+              the IAM user/role with an aws:SourceIp condition on ListBucket. Do NOT apply an IP
+              condition to s3:GetObject — pre-signed downloads come from your editors&apos;
+              browsers, not from these IPs.
+            </Text>
+            <Code>{EGRESS_IPS.join('\n')}</Code>
+          </Accordion.Item>
+        </Accordion>
+      </Box>
     </Flex>
   );
 };

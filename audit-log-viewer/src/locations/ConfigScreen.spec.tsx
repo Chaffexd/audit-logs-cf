@@ -1,5 +1,5 @@
 import ConfigScreen from './ConfigScreen';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { mockCma, mockSdk } from '../../test/mocks';
 import { vi } from 'vitest';
 
@@ -9,14 +9,18 @@ vi.mock('@contentful/react-apps-toolkit', () => ({
 }));
 
 describe('Config Screen component', () => {
-  it('Component text exists', async () => {
-    const { getByText } = render(<ConfigScreen />);
+  beforeEach(() => {
+    mockSdk.app.getParameters = vi.fn().mockResolvedValue(null);
+    mockSdk.app.onConfigure = vi.fn();
+    mockSdk.app.setReady = vi.fn();
+  });
 
-    // simulate the user clicking the install button
-    await mockSdk.app.onConfigure.mock.calls[0][0]();
+  it('renders the configuration screen', async () => {
+    render(<ConfigScreen />);
 
     expect(
-      getByText('Welcome to your contentful app. This is your config page.')
+      await screen.findByText('Audit Log Viewer configuration'),
     ).toBeInTheDocument();
+    expect(mockSdk.app.setReady).toHaveBeenCalled();
   });
 });
