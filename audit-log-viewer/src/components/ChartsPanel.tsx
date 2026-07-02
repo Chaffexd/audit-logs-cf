@@ -1,5 +1,5 @@
 import { Box, Flex, Subheading } from '@contentful/f36-components';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   Bar,
   BarChart,
@@ -75,9 +75,10 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
-  const perDay = eventsPerDay(events);
-  const topActors = topBy(events, (e) => e.actorName, 8);
-  const topActions = topBy(events, (e) => e.activity, 8);
+  // Memoized: events can be thousands and the parent re-renders on filter typing.
+  const perDay = useMemo(() => eventsPerDay(events), [events]);
+  const topActors = useMemo(() => topBy(events, (e) => e.actorName, 8), [events]);
+  const topActions = useMemo(() => topBy(events, (e) => e.activity, 8), [events]);
 
   return (
     <Flex gap="spacingM" flexWrap="wrap">
