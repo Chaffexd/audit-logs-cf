@@ -765,7 +765,7 @@ export class S3LogStorage implements LogStorageProvider {
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
 
-    matches.sort((a, b) => (a.coveredDate < b.coveredDate ? 1 : -1));
+    matches.sort((a, b) => b.coveredDate.localeCompare(a.coveredDate));
     const truncated = matches.length > MAX_FILES;
     const selected = matches.slice(0, MAX_FILES);
     const files = await Promise.all(
@@ -1407,7 +1407,10 @@ const PAGE_SIZE = 25;
 
 export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
   const [page, setPage] = useState(0);
-  const pageEvents = events.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // Clamp: filtering can shrink events below the current page's offset.
+  const maxPage = Math.max(0, Math.ceil(events.length / PAGE_SIZE) - 1);
+  const activePage = Math.min(page, maxPage);
+  const pageEvents = events.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE);
   return (
     <>
       <Table>
@@ -1451,7 +1454,7 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
       </Table>
       {events.length > PAGE_SIZE && (
         <Pagination
-          activePage={page}
+          activePage={activePage}
           onPageChange={setPage}
           itemsPerPage={PAGE_SIZE}
           totalItems={events.length}
@@ -1604,7 +1607,12 @@ const Page = () => {
         <Button
           variant="primary"
           isDisabled={state.status === 'loading' || !startDate || !endDate}
-          onClick={() => load(startDate, endDate)}
+          onClick={() => {
+            // Stale filters from a previous load can silently hide fresh results.
+            setActor('');
+            setActivity('');
+            load(startDate, endDate);
+          }}
         >
           Load logs
         </Button>
