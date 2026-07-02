@@ -1,25 +1,13 @@
 {
   "functions": [
     {
-      "id": "appactionCall",
-      "name": "App Action Function Template",
-      "description": "Template for creating custom app actions. Add your own code to define how your app should respond when an action is triggered.",
-      "path": "functions/appactionCall.js",
-      "entryFile": "functions/appactionCall.ts",
-      "allowNetworks": [],
-      "accepts": [
-        "appaction.call"
-      ]
-    }
-  ],
-  "actions": [
-    {
-      "id": "exampleAction",
-      "name": "Example Action",
-      "type": "function-invocation",
-      "functionId": "appactionCall",
-      "category": "Custom",
-      "parameters": []
+      "id": "auditLogBroker",
+      "name": "Audit Log Broker",
+      "description": "Lists audit log files in the customer S3 bucket for a date range and returns short-lived pre-signed GET URLs. Never returns credentials.",
+      "path": "functions/auditLogBroker.js",
+      "entryFile": "functions/auditLogBroker.ts",
+      "allowNetworks": ["*.amazonaws.com"],
+      "accepts": ["appaction.call"]
     }
   ]
 }
