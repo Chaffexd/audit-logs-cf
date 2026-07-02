@@ -103,7 +103,7 @@ export class S3LogStorage implements LogStorageProvider {
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
 
-    matches.sort((a, b) => (a.coveredDate < b.coveredDate ? 1 : -1));
+    matches.sort((a, b) => b.coveredDate.localeCompare(a.coveredDate));
     const truncated = matches.length > MAX_FILES;
     const selected = matches.slice(0, MAX_FILES);
     const files = await Promise.all(
