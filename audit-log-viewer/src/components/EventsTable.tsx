@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { Badge, Pagination, Table, Text } from '@contentful/f36-components';
+import type { AuditEvent } from '../lib/events';
+
+const ACTIVITY_VARIANT: Record<string, 'positive' | 'primary' | 'negative' | 'warning' | 'secondary'> = {
+  Create: 'positive',
+  Update: 'primary',
+  Delete: 'negative',
+  Import: 'warning',
+  Export: 'warning',
+};
+const PAGE_SIZE = 25;
+
+export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
+  const [page, setPage] = useState(0);
+  const pageEvents = events.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  return (
+    <>
+      <Table>
+        <Table.Head>
+          <Table.Row>
+            <Table.Cell>Time (UTC)</Table.Cell>
+            <Table.Cell>Action</Table.Cell>
+            <Table.Cell>Actor</Table.Cell>
+            <Table.Cell>Entity</Table.Cell>
+            <Table.Cell>Space</Table.Cell>
+            <Table.Cell>Request</Table.Cell>
+          </Table.Row>
+        </Table.Head>
+        <Table.Body>
+          {pageEvents.map((e, i) => (
+            <Table.Row key={`${e.time}-${e.entityId}-${i}`}>
+              <Table.Cell>
+                <Text fontColor="gray700">{e.timeIso.replace('T', ' ').slice(0, 19)}</Text>
+              </Table.Cell>
+              <Table.Cell>
+                <Badge variant={ACTIVITY_VARIANT[e.activity] ?? 'secondary'}>{e.activity}</Badge>
+              </Table.Cell>
+              <Table.Cell>
+                {e.actorName}
+                {e.actorType === 'App' ? ' (app)' : ''}
+              </Table.Cell>
+              <Table.Cell>
+                {e.entityType}
+                {e.entityId ? ` · ${e.entityId}` : ''}
+              </Table.Cell>
+              <Table.Cell>{e.spaceId || '—'}</Table.Cell>
+              <Table.Cell>
+                <Text fontColor="gray600" as="span">
+                  {e.method} {e.path}
+                </Text>
+                {e.status ? ` → ${e.status}` : ''}
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table>
+      {events.length > PAGE_SIZE && (
+        <Pagination
+          activePage={page}
+          onPageChange={setPage}
+          itemsPerPage={PAGE_SIZE}
+          totalItems={events.length}
+        />
+      )}
+    </>
+  );
+};

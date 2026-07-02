@@ -9,9 +9,9 @@ vi.mock('@contentful/react-apps-toolkit', () => ({
 }));
 
 describe('Page component', () => {
-  it('Component text exists', () => {
+  it('renders the audit logs heading', () => {
     const { getByText } = render(<Page />);
 
-    expect(getByText('Hello Page Component (AppId: test-app)')).toBeInTheDocument();
+    expect(getByText('Audit logs')).toBeInTheDocument();
   });
 });
