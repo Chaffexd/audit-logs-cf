@@ -13,7 +13,10 @@ const PAGE_SIZE = 25;
 
 export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
   const [page, setPage] = useState(0);
-  const pageEvents = events.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // Clamp: filtering can shrink events below the current page's offset.
+  const maxPage = Math.max(0, Math.ceil(events.length / PAGE_SIZE) - 1);
+  const activePage = Math.min(page, maxPage);
+  const pageEvents = events.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE);
   return (
     <>
       <Table>
@@ -57,7 +60,7 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
       </Table>
       {events.length > PAGE_SIZE && (
         <Pagination
-          activePage={page}
+          activePage={activePage}
           onPageChange={setPage}
           itemsPerPage={PAGE_SIZE}
           totalItems={events.length}

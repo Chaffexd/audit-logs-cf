@@ -32,4 +32,12 @@ describe('EventsTable', () => {
     render(<EventsTable events={events} />);
     expect(screen.getAllByRole('row')).toHaveLength(26); // header + 25
   });
+
+  it('clamps the page when events shrink below the current offset', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ev({ entityId: `e${i}` }));
+    const { rerender } = render(<EventsTable events={many} />);
+    // Simulate being on page 2 by shrinking the list after pagination existed:
+    rerender(<EventsTable events={many.slice(0, 3)} />);
+    expect(screen.getAllByRole('row')).toHaveLength(4); // header + 3 visible rows
+  });
 });

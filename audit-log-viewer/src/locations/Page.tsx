@@ -62,7 +62,12 @@ const Page = () => {
         <Button
           variant="primary"
           isDisabled={state.status === 'loading' || !startDate || !endDate}
-          onClick={() => load(startDate, endDate)}
+          onClick={() => {
+            // Stale filters from a previous load can silently hide fresh results.
+            setActor('');
+            setActivity('');
+            load(startDate, endDate);
+          }}
         >
           Load logs
         </Button>
