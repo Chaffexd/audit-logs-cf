@@ -16,7 +16,7 @@
 - **Shared semantics for all providers:** filename parsing via `coveredDateFromKey`, list prefix = `(cfg.prefix ?? '') + 'contentful-audit-'`, newest-first sort, `MAX_FILES = 120` cap with `truncated` flag, URL TTL 900 seconds.
 - **No `Date.now()`/`new Date()` inside signing logic** — every signing function takes the time as a parameter; providers accept an injectable `now` dep (default `() => new Date()` at the class boundary only).
 - **Names used verbatim across tasks:** `ProviderConfig`, `AzureConfig`, `GcsConfig`, `createStorage`, `AzureLogStorage`, `GcsLogStorage`, `selectLogFiles`; installation parameter ids `provider`, `azureAccountName`, `azureContainerName`, `azureAccountKey` (Secret), `gcsBucketName`, `gcsServiceAccountKey` (Secret).
-- **Manifest `allowNetworks` adds:** `"*.blob.core.windows.net"`, `"storage.googleapis.com"`, `"oauth2.googleapis.com"` (keep `"*.amazonaws.com"`).
+- **Manifest `allowNetworks` adds:** `"*.windows.net"`, `"storage.googleapis.com"`, `"oauth2.googleapis.com"` (keep `"*.amazonaws.com"`). (Execution finding: the CLI validator only accepts wildcards of the form `*.<label>.<tld>`, so the originally planned `*.blob.core.windows.net` is rejected at upload; `*.windows.net` passes and covers the blob endpoints.)
 - **Signature tests verify against an independent implementation** (`node:crypto` HMAC/verify) plus exact string-to-sign literals — not against values the same code produced.
 - **Deploy loop (Tasks 6–7):** `npm run build` → `set -a && source .env && set +a && npm run upload-ci` → `npm run install-app` (bundle activation wipes installation parameters).
 - Azure/GCS ship **unverified against live storage** — README labels this explicitly; console-warn diagnostics mirror the S3 path.
