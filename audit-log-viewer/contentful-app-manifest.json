@@ -8,7 +8,7 @@
       "entryFile": "functions/auditLogBroker.ts",
       "allowNetworks": [
         "*.amazonaws.com",
-        "*.blob.core.windows.net",
+        "*.windows.net",
         "storage.googleapis.com",
         "oauth2.googleapis.com"
       ],
