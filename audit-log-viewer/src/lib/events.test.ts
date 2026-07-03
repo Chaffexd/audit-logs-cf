@@ -38,6 +38,37 @@ describe('normalizeEvent', () => {
     expect(normalizeEvent('nope')).toBeNull();
     expect(normalizeEvent(null)).toBeNull();
   });
+
+  it('matches the lowercase plural "spaces" enrichment type seen in real-world events', () => {
+    const ev = normalizeEvent({
+      time: '2026-06-29T10:00:00.000Z',
+      enrichments: [
+        {
+          name: 'http_request.url.path',
+          value: '/spaces/z9kk0r2h6644/environments/master/assets',
+          type: 'spaces',
+          data: { id: 'z9kk0r2h6644' },
+        },
+      ],
+    })!;
+    expect(ev.spaceId).toBe('z9kk0r2h6644');
+  });
+
+  it('falls back to the URL path for space id when no enrichment is present', () => {
+    const ev = normalizeEvent({
+      time: '2026-06-29T10:00:00.000Z',
+      http_request: { url: { path: '/spaces/abc123/environments/master/entries' } },
+    })!;
+    expect(ev.spaceId).toBe('abc123');
+  });
+
+  it('leaves spaceId empty for non-space paths like /oauth/token', () => {
+    const ev = normalizeEvent({
+      time: '2026-06-29T10:00:00.000Z',
+      http_request: { url: { path: '/oauth/token' } },
+    })!;
+    expect(ev.spaceId).toBe('');
+  });
 });
 
 describe('aggregations', () => {

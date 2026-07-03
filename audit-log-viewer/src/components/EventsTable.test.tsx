@@ -13,6 +13,7 @@ const ev = (over: Partial<AuditEvent>): AuditEvent => ({
   entityType: 'Entry',
   entityId: 'e1',
   spaceId: 'sp1',
+  spaceName: 'sp1',
   path: '/spaces/sp1/entries/e1',
   method: 'PUT',
   status: 200,

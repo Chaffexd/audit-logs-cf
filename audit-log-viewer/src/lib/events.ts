@@ -8,6 +8,7 @@ export interface AuditEvent {
   entityType: string;
   entityId: string;
   spaceId: string;
+  spaceName: string;
   path: string;
   method: string;
   status?: number;
@@ -30,10 +31,17 @@ export function normalizeEvent(input: unknown): AuditEvent | null {
 
   const user = raw.actor?.user;
   const spaceEnrichment = Array.isArray(raw.enrichments)
-    ? raw.enrichments.find((e: any) => e?.type === 'Space')
+    ? raw.enrichments.find((e: any) => typeof e?.type === 'string' && /^spaces?$/i.test(e.type))
     : undefined;
   const resource = Array.isArray(raw.web_resources) ? raw.web_resources[0] : undefined;
   const actorId = user?.uid ?? raw.actor?.id ?? '';
+
+  const path = raw.http_request?.url?.path ?? '';
+  let spaceId: string = spaceEnrichment?.data?.id ?? '';
+  if (!spaceId) {
+    const m = /^\/spaces\/([A-Za-z0-9_-]+)/.exec(path);
+    spaceId = m?.[1] ?? '';
+  }
 
   return {
     time: ms,
@@ -44,8 +52,9 @@ export function normalizeEvent(input: unknown): AuditEvent | null {
     actorName: user?.full_name || user?.email_addr || actorId || 'Unknown',
     entityType: resource?.type ?? 'Unknown',
     entityId: resource?.uid ?? '',
-    spaceId: spaceEnrichment?.data?.id ?? '',
-    path: raw.http_request?.url?.path ?? '',
+    spaceId,
+    spaceName: spaceId,
+    path,
     method: raw.http_request?.http_method ?? '',
     status: typeof raw.http_response?.code === 'number' ? raw.http_response.code : undefined,
     raw,

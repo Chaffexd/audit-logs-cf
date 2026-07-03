@@ -47,7 +47,7 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
                 {e.entityType}
                 {e.entityId ? ` · ${e.entityId}` : ''}
               </Table.Cell>
-              <Table.Cell>{e.spaceId || '—'}</Table.Cell>
+              <Table.Cell>{e.spaceName || '—'}</Table.Cell>
               <Table.Cell>
                 <Text fontColor="gray600" as="span">
                   {e.method} {e.path}

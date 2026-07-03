@@ -3,6 +3,7 @@ import type { PageAppSDK } from '@contentful/app-sdk';
 import { invokeListAction } from './invokeAction';
 import { parseLogFile } from './parseLogFile';
 import { normalizeEvent, type AuditEvent } from './events';
+import { fetchDirectory, applyDirectory, type Directory } from './directory';
 import type { LogFileRef } from './types';
 
 export type LoadState =
@@ -19,6 +20,8 @@ export type LoadState =
 
 const CONCURRENCY = 4;
 
+let directoryPromise: Promise<Directory> | null = null;
+
 export function useAuditLogs(sdk: PageAppSDK) {
   const [state, setState] = useState<LoadState>({ status: 'idle' });
 
@@ -26,6 +29,7 @@ export function useAuditLogs(sdk: PageAppSDK) {
     async (startDate: string, endDate: string) => {
       setState({ status: 'loading', done: 0, total: 0 });
       try {
+        directoryPromise ??= fetchDirectory(sdk);
         const { files, truncated } = await invokeListAction(sdk, { startDate, endDate });
         setState({ status: 'loading', done: 0, total: files.length });
         const events: AuditEvent[] = [];
@@ -52,7 +56,8 @@ export function useAuditLogs(sdk: PageAppSDK) {
           Array.from({ length: Math.min(CONCURRENCY, Math.max(files.length, 1)) }, worker),
         );
         events.sort((a, b) => b.time - a.time);
-        setState({ status: 'ready', events, files, truncated, failedFiles });
+        const resolved = applyDirectory(events, await directoryPromise);
+        setState({ status: 'ready', events: resolved, files, truncated, failedFiles });
       } catch (e) {
         setState({ status: 'error', message: e instanceof Error ? e.message : String(e) });
       }

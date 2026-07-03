@@ -13,6 +13,7 @@ const ev = (activity: string, actorName: string, timeIso: string): AuditEvent =>
   entityType: 'Entry',
   entityId: 'e',
   spaceId: 's',
+  spaceName: 's',
   path: '/p',
   method: 'PUT',
   status: 200,
