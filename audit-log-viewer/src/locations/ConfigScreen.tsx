@@ -6,7 +6,9 @@ import {
   FormControl,
   Heading,
   Note,
+  Select,
   Text,
+  Textarea,
   TextInput,
 } from '@contentful/f36-components';
 import type { ConfigAppSDK } from '@contentful/app-sdk';
@@ -14,19 +16,12 @@ import { useSDK } from '@contentful/react-apps-toolkit';
 import {
   buildParametersOnSave,
   EGRESS_IPS,
+  emptyConfigForm,
   missingRequiredParameters,
+  SECRET_FIELDS,
   type ConfigFormState,
+  type Provider,
 } from '../lib/configParams';
-
-const EMPTY: ConfigFormState = {
-  bucketName: '',
-  region: '',
-  prefix: '',
-  roleArn: '',
-  externalId: '',
-  awsAccessKeyId: '',
-  awsSecretAccessKey: '',
-};
 
 const iamPolicy = (bucket: string) =>
   JSON.stringify(
@@ -83,7 +78,7 @@ const Code = ({ children }: { children: string }) => (
 
 const ConfigScreen = () => {
   const sdk = useSDK<ConfigAppSDK>();
-  const [form, setForm] = useState<ConfigFormState>(EMPTY);
+  const [form, setForm] = useState<ConfigFormState>(emptyConfigForm());
   const [saved, setSaved] = useState<Record<string, unknown>>({});
 
   const onConfigure = useCallback(async () => {
@@ -105,15 +100,18 @@ const ConfigScreen = () => {
       const current = (await sdk.app.getParameters()) as Record<string, string> | null;
       if (current) {
         setSaved(current);
-        setForm({
-          ...EMPTY,
-          bucketName: current.bucketName ?? '',
-          region: current.region ?? '',
-          prefix: current.prefix ?? '',
-          roleArn: current.roleArn ?? '',
-          externalId: current.externalId ?? '',
-          // secrets stay blank — placeholder tells the installer a value is stored
-        });
+        const secretKeys = new Set<string>(Object.values(SECRET_FIELDS).flat());
+        const next = emptyConfigForm();
+        next.provider = typeof current.provider === 'string' ? (current.provider as Provider) : 's3';
+        for (const key of Object.keys(next) as Array<keyof ConfigFormState>) {
+          if (key === 'provider' || secretKeys.has(key)) continue;
+          const value = current[key];
+          if (typeof value === 'string') {
+            (next as unknown as Record<string, string>)[key] = value;
+          }
+        }
+        // secrets stay blank — placeholder tells the installer a value is stored
+        setForm(next);
       }
       sdk.app.setReady();
     })();
@@ -140,13 +138,29 @@ const ConfigScreen = () => {
         </Note>
 
         <FormControl isRequired marginTop="spacingL">
-          <FormControl.Label>S3 bucket name</FormControl.Label>
-          <TextInput value={form.bucketName} onChange={set('bucketName')} />
+          <FormControl.Label>Storage provider</FormControl.Label>
+          <Select
+            value={form.provider}
+            onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value as Provider }))}
+          >
+            <Select.Option value="s3">Amazon S3</Select.Option>
+            <Select.Option value="azure">Azure Blob Storage</Select.Option>
+            <Select.Option value="gcs">Google Cloud Storage</Select.Option>
+          </Select>
         </FormControl>
-        <FormControl isRequired>
-          <FormControl.Label>AWS region</FormControl.Label>
-          <TextInput value={form.region} onChange={set('region')} placeholder="eu-west-1" />
-        </FormControl>
+
+        {form.provider === 's3' && (
+          <>
+            <FormControl isRequired marginTop="spacingL">
+              <FormControl.Label>S3 bucket name</FormControl.Label>
+              <TextInput value={form.bucketName} onChange={set('bucketName')} />
+            </FormControl>
+            <FormControl isRequired>
+              <FormControl.Label>AWS region</FormControl.Label>
+              <TextInput value={form.region} onChange={set('region')} placeholder="eu-west-1" />
+            </FormControl>
+          </>
+        )}
         <FormControl>
           <FormControl.Label>Key prefix (optional)</FormControl.Label>
           <TextInput value={form.prefix} onChange={set('prefix')} placeholder="audit/" />
@@ -154,27 +168,80 @@ const ConfigScreen = () => {
             Only needed if your audit files live under a folder. Must end with /
           </FormControl.HelpText>
         </FormControl>
-        <FormControl isRequired>
-          <FormControl.Label>AWS access key ID</FormControl.Label>
-          <TextInput
-            value={form.awsAccessKeyId}
-            onChange={set('awsAccessKeyId')}
-            type="password"
-            placeholder={hasSavedSecret('awsAccessKeyId') ? '••••••••  (saved)' : ''}
-          />
-        </FormControl>
-        <FormControl isRequired>
-          <FormControl.Label>AWS secret access key</FormControl.Label>
-          <TextInput
-            value={form.awsSecretAccessKey}
-            onChange={set('awsSecretAccessKey')}
-            type="password"
-            placeholder={hasSavedSecret('awsSecretAccessKey') ? '••••••••  (saved)' : ''}
-          />
-          <FormControl.HelpText>
-            Stored as a secure parameter — never sent to the browser after saving.
-          </FormControl.HelpText>
-        </FormControl>
+        {form.provider === 's3' && (
+          <>
+            <FormControl isRequired>
+              <FormControl.Label>AWS access key ID</FormControl.Label>
+              <TextInput
+                value={form.awsAccessKeyId}
+                onChange={set('awsAccessKeyId')}
+                type="password"
+                placeholder={hasSavedSecret('awsAccessKeyId') ? '••••••••  (saved)' : ''}
+              />
+            </FormControl>
+            <FormControl isRequired>
+              <FormControl.Label>AWS secret access key</FormControl.Label>
+              <TextInput
+                value={form.awsSecretAccessKey}
+                onChange={set('awsSecretAccessKey')}
+                type="password"
+                placeholder={hasSavedSecret('awsSecretAccessKey') ? '••••••••  (saved)' : ''}
+              />
+              <FormControl.HelpText>
+                Stored as a secure parameter — never sent to the browser after saving.
+              </FormControl.HelpText>
+            </FormControl>
+          </>
+        )}
+        {form.provider === 'azure' && (
+          <>
+            <FormControl isRequired>
+              <FormControl.Label>Storage account name</FormControl.Label>
+              <TextInput value={form.azureAccountName} onChange={set('azureAccountName')} />
+            </FormControl>
+            <FormControl isRequired>
+              <FormControl.Label>Container name</FormControl.Label>
+              <TextInput value={form.azureContainerName} onChange={set('azureContainerName')} />
+            </FormControl>
+            <FormControl isRequired>
+              <FormControl.Label>Storage account key</FormControl.Label>
+              <TextInput
+                value={form.azureAccountKey}
+                onChange={set('azureAccountKey')}
+                type="password"
+                placeholder={hasSavedSecret('azureAccountKey') ? '••••••••  (saved)' : ''}
+              />
+              <FormControl.HelpText>
+                Azure portal → storage account → Access keys. Stored as a secure parameter.
+              </FormControl.HelpText>
+            </FormControl>
+          </>
+        )}
+        {form.provider === 'gcs' && (
+          <>
+            <FormControl isRequired>
+              <FormControl.Label>Bucket name</FormControl.Label>
+              <TextInput value={form.gcsBucketName} onChange={set('gcsBucketName')} />
+            </FormControl>
+            <FormControl isRequired>
+              <FormControl.Label>Service account key (JSON)</FormControl.Label>
+              <Textarea
+                value={form.gcsServiceAccountKey}
+                onChange={(e) => setForm((f) => ({ ...f, gcsServiceAccountKey: e.target.value }))}
+                rows={6}
+                placeholder={
+                  hasSavedSecret('gcsServiceAccountKey')
+                    ? '(saved — paste a new key to replace)'
+                    : '{ "type": "service_account", ... }'
+                }
+              />
+              <FormControl.HelpText>
+                Paste the full JSON key file of a service account with the Storage Object Viewer
+                role. Stored as a secure parameter.
+              </FormControl.HelpText>
+            </FormControl>
+          </>
+        )}
 
         <Note variant="warning" title="After app updates">
           Contentful clears this app&apos;s saved parameters when a new app bundle is activated.
@@ -182,41 +249,82 @@ const ConfigScreen = () => {
           must be re-entered if the fields show as unsaved).
         </Note>
 
-        <FormControl>
-          <FormControl.Label>IAM role ARN to assume (optional, recommended)</FormControl.Label>
-          <TextInput
-            value={form.roleArn}
-            onChange={set('roleArn')}
-            placeholder="arn:aws:iam::123456789012:role/contentful-audit-log-reader"
-          />
-        </FormControl>
-        <FormControl>
-          <FormControl.Label>STS external ID (optional)</FormControl.Label>
-          <TextInput value={form.externalId} onChange={set('externalId')} />
-        </FormControl>
+        {form.provider === 's3' && (
+          <>
+            <FormControl>
+              <FormControl.Label>IAM role ARN to assume (optional, recommended)</FormControl.Label>
+              <TextInput
+                value={form.roleArn}
+                onChange={set('roleArn')}
+                placeholder="arn:aws:iam::123456789012:role/contentful-audit-log-reader"
+              />
+            </FormControl>
+            <FormControl>
+              <FormControl.Label>STS external ID (optional)</FormControl.Label>
+              <TextInput value={form.externalId} onChange={set('externalId')} />
+            </FormControl>
+          </>
+        )}
 
         <Accordion>
-          <Accordion.Item title="AWS setup — read-only IAM policy">
-            <Text>
-              Attach this policy to the IAM role (or directly to the IAM user if not using a
-              role):
-            </Text>
-            <Code>{iamPolicy(form.bucketName)}</Code>
-          </Accordion.Item>
-          <Accordion.Item title="Bucket CORS (required)">
-            <Text>
-              The browser downloads log files via pre-signed URLs, so the bucket must allow GET
-              from the Contentful web app origin. For local development, temporarily add
-              http://localhost:3000 to AllowedOrigins.
-            </Text>
-            <Code>{corsRule}</Code>
-          </Accordion.Item>
+          {form.provider === 's3' && (
+            <>
+              <Accordion.Item title="AWS setup — read-only IAM policy">
+                <Text>
+                  Attach this policy to the IAM role (or directly to the IAM user if not using a
+                  role):
+                </Text>
+                <Code>{iamPolicy(form.bucketName)}</Code>
+              </Accordion.Item>
+              <Accordion.Item title="Bucket CORS (required)">
+                <Text>
+                  The browser downloads log files via pre-signed URLs, so the bucket must allow
+                  GET from the Contentful web app origin. For local development, temporarily add
+                  http://localhost:3000 to AllowedOrigins.
+                </Text>
+                <Code>{corsRule}</Code>
+              </Accordion.Item>
+            </>
+          )}
+          {form.provider === 'azure' && (
+            <Accordion.Item title="Azure setup — key and CORS">
+              <Text>
+                Access key: Azure portal → storage account → Security + networking → Access keys.
+                The app mints short-lived read-only SAS URLs from it; the key itself never leaves
+                Contentful&apos;s server-side Function. Blob CORS (storage account → Resource
+                sharing) must allow GET/HEAD from:
+              </Text>
+              <Code>{'https://app.contentful.com\nhttps://*.ctfcloud.net'}</Code>
+            </Accordion.Item>
+          )}
+          {form.provider === 'gcs' && (
+            <Accordion.Item title="GCS setup — service account and CORS">
+              <Text>
+                Create a service account with the Storage Object Viewer role on the bucket,
+                create a JSON key, and paste it above. Bucket CORS must allow GET/HEAD from the
+                origins below (gcloud: gsutil cors set cors.json gs://&lt;bucket&gt;):
+              </Text>
+              <Code>
+                {JSON.stringify(
+                  [
+                    {
+                      origin: ['https://app.contentful.com', 'https://*.ctfcloud.net'],
+                      method: ['GET', 'HEAD'],
+                      maxAgeSeconds: 3000,
+                    },
+                  ],
+                  null,
+                  2,
+                )}
+              </Code>
+            </Accordion.Item>
+          )}
           <Accordion.Item title="Function egress IPs (optional allowlisting)">
             <Text>
-              The server-side Function always calls AWS from these static IPs. You can restrict
-              the IAM user/role with an aws:SourceIp condition on ListBucket. Do NOT apply an IP
-              condition to s3:GetObject — pre-signed downloads come from your editors&apos;
-              browsers, not from these IPs.
+              The server-side Function always calls your storage provider from these static IPs.
+              You can restrict the IAM user/role with an aws:SourceIp condition on ListBucket. Do
+              NOT apply an IP condition to s3:GetObject — pre-signed downloads come from your
+              editors&apos; browsers, not from these IPs.
             </Text>
             <Code>{EGRESS_IPS.join('\n')}</Code>
           </Accordion.Item>

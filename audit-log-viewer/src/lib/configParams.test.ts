@@ -1,87 +1,107 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildParametersOnSave, missingRequiredParameters, type ConfigFormState } from './configParams';
+import {
+  buildParametersOnSave,
+  EGRESS_IPS,
+  emptyConfigForm,
+  missingRequiredParameters,
+  type ConfigFormState,
+} from './configParams';
 
-const form: ConfigFormState = {
+const s3Form = (): ConfigFormState => ({
+  ...emptyConfigForm(),
+  provider: 's3',
   bucketName: 'my-bucket',
   region: 'eu-west-1',
-  prefix: '',
-  roleArn: '',
-  externalId: '',
-  awsAccessKeyId: '',
-  awsSecretAccessKey: '',
-};
+});
 
 describe('buildParametersOnSave', () => {
-  it('always includes non-secret fields', () => {
-    const out = buildParametersOnSave(form, {});
+  it('always includes provider and only the selected provider fields', () => {
+    const out = buildParametersOnSave(
+      { ...s3Form(), azureAccountName: 'should-not-leak' },
+      {},
+    );
+    expect(out.provider).toBe('s3');
     expect(out.bucketName).toBe('my-bucket');
-    expect(out.region).toBe('eu-west-1');
+    expect(out).not.toHaveProperty('azureAccountName');
+    expect(out).not.toHaveProperty('gcsBucketName');
   });
 
-  it('uses newly typed secrets', () => {
-    const out = buildParametersOnSave(
-      { ...form, awsAccessKeyId: 'AKIANEW', awsSecretAccessKey: 'newsecret' },
+  it('uses newly typed secrets and re-sends saved (redacted) ones when blank', () => {
+    const typed = buildParametersOnSave(
+      { ...s3Form(), awsAccessKeyId: 'AKIANEW', awsSecretAccessKey: 'new' },
       { awsAccessKeyId: '***', awsSecretAccessKey: '***' },
     );
-    expect(out.awsAccessKeyId).toBe('AKIANEW');
-    expect(out.awsSecretAccessKey).toBe('newsecret');
-  });
-
-  it('re-sends previously saved (redacted) secrets when the field is left empty', () => {
-    const out = buildParametersOnSave(form, {
+    expect(typed.awsAccessKeyId).toBe('AKIANEW');
+    const preserved = buildParametersOnSave(s3Form(), {
       awsAccessKeyId: '<redacted-a>',
       awsSecretAccessKey: '<redacted-b>',
     });
-    expect(out.awsAccessKeyId).toBe('<redacted-a>');
-    expect(out.awsSecretAccessKey).toBe('<redacted-b>');
+    expect(preserved.awsAccessKeyId).toBe('<redacted-a>');
+    expect(preserved.awsSecretAccessKey).toBe('<redacted-b>');
   });
 
-  it('omits empty secrets on first install', () => {
-    const out = buildParametersOnSave(form, {});
-    expect(out).not.toHaveProperty('awsAccessKeyId');
-    expect(out).not.toHaveProperty('awsSecretAccessKey');
+  it('azure form emits azure fields only', () => {
+    const out = buildParametersOnSave(
+      {
+        ...emptyConfigForm(),
+        provider: 'azure',
+        azureAccountName: 'acct',
+        azureContainerName: 'logs',
+        azureAccountKey: 'a2V5',
+      },
+      {},
+    );
+    expect(out).toEqual({
+      provider: 'azure',
+      prefix: '',
+      azureAccountName: 'acct',
+      azureContainerName: 'logs',
+      azureAccountKey: 'a2V5',
+    });
+  });
+
+  it('gcs form emits gcs fields only, preserving a saved key', () => {
+    const out = buildParametersOnSave(
+      { ...emptyConfigForm(), provider: 'gcs', gcsBucketName: 'b' },
+      { gcsServiceAccountKey: '<redacted>' },
+    );
+    expect(out).toEqual({
+      provider: 'gcs',
+      prefix: '',
+      gcsBucketName: 'b',
+      gcsServiceAccountKey: '<redacted>',
+    });
   });
 });
 
 describe('missingRequiredParameters', () => {
-  const emptyForm: ConfigFormState = {
-    bucketName: '',
-    region: '',
-    prefix: '',
-    roleArn: '',
-    externalId: '',
-    awsAccessKeyId: '',
-    awsSecretAccessKey: '',
-  };
-
-  it('lists all four required names for an empty form and empty saved state', () => {
-    const missing = missingRequiredParameters(emptyForm, {});
-    expect(missing).toEqual(
-      expect.arrayContaining(['bucketName', 'region', 'awsAccessKeyId', 'awsSecretAccessKey']),
-    );
-    expect(missing).toHaveLength(4);
+  it('reports the selected provider requirements only', () => {
+    expect(missingRequiredParameters({ ...emptyConfigForm(), provider: 'azure' }, {})).toEqual([
+      'azureAccountName',
+      'azureContainerName',
+      'azureAccountKey',
+    ]);
+    expect(missingRequiredParameters(emptyConfigForm(), {})).toEqual([
+      'bucketName',
+      'region',
+      'awsAccessKeyId',
+      'awsSecretAccessKey',
+    ]);
   });
 
-  it('returns an empty array for a complete form', () => {
-    const missing = missingRequiredParameters(
-      {
-        ...emptyForm,
-        bucketName: 'my-bucket',
-        region: 'eu-west-1',
-        awsAccessKeyId: 'AKIANEW',
-        awsSecretAccessKey: 'newsecret',
-      },
-      {},
-    );
-    expect(missing).toEqual([]);
+  it('passes when required fields are typed or saved', () => {
+    expect(
+      missingRequiredParameters(
+        { ...emptyConfigForm(), provider: 'gcs', gcsBucketName: 'b' },
+        { gcsServiceAccountKey: '<redacted>' },
+      ),
+    ).toEqual([]);
   });
+});
 
-  it('is satisfied by previously saved (redacted) secrets when the fields are left blank', () => {
-    const missing = missingRequiredParameters(
-      { ...emptyForm, bucketName: 'my-bucket', region: 'eu-west-1' },
-      { awsAccessKeyId: '<redacted-a>', awsSecretAccessKey: '<redacted-b>' },
-    );
-    expect(missing).toEqual([]);
+describe('EGRESS_IPS', () => {
+  it('is unchanged', () => {
+    expect(EGRESS_IPS).toHaveLength(6);
   });
 });
