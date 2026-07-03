@@ -1813,9 +1813,10 @@ const Card = ({ title, children }: { title: string; children: React.ReactNode })
 );
 
 export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
-  const perDay = eventsPerDay(events);
-  const topActors = topBy(events, (e) => e.actorName, 8);
-  const topActions = topBy(events, (e) => e.activity, 8);
+  // Memoized: events can be thousands and the parent re-renders on filter typing.
+  const perDay = useMemo(() => eventsPerDay(events), [events]);
+  const topActors = useMemo(() => topBy(events, (e) => e.actorName, 8), [events]);
+  const topActions = useMemo(() => topBy(events, (e) => e.activity, 8), [events]);
 
   return (
     <Flex gap="spacingM" flexWrap="wrap">
@@ -2334,6 +2335,10 @@ npm install
 npm run create-app-definition   # name: Audit Log Viewer; locations: Page + App configuration screen
 # put CONTENTFUL_ACCESS_TOKEN / CONTENTFUL_ORG_ID / CONTENTFUL_APP_DEF_ID
 # / CONTENTFUL_SPACE_ID in .env
+# for `npm run install-app` (dev), also add AWS_BUCKET_NAME / AWS_REGION /
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (+ optional AWS_ROLE_ARN,
+# AWS_EXTERNAL_ID, AWS_PREFIX) — these mirror the installation parameters
+# you would otherwise enter on the app configuration screen
 npm run build && npm run upload # bundles frontend + function, activates
 npm run configure-app           # installation parameters + app action
 ```
