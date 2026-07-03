@@ -54,7 +54,9 @@ const corsRule = JSON.stringify(
     {
       AllowedHeaders: ['*'],
       AllowedMethods: ['GET', 'HEAD'],
-      AllowedOrigins: ['https://app.contentful.com'],
+      // Hosted app bundles are served from a sandboxed *.ctfcloud.net origin,
+      // not app.contentful.com — both are needed.
+      AllowedOrigins: ['https://app.contentful.com', 'https://*.ctfcloud.net'],
       ExposeHeaders: [],
       MaxAgeSeconds: 3000,
     },

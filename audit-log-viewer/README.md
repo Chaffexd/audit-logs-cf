@@ -92,14 +92,16 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
    (Simpler alternative: skip the role and attach the read-only policy directly
    to the IAM user; leave "role ARN" blank in the app config.)
 
-3. **Bucket CORS** — required, because editors' browsers download the log files:
+3. **Bucket CORS** — required, because editors' browsers download the log files.
+   Contentful serves hosted app bundles from a sandboxed per-app origin on
+   `ctfcloud.net` (not `app.contentful.com`), so both origins are needed:
 
 ```json
 [
   {
     "AllowedHeaders": ["*"],
     "AllowedMethods": ["GET", "HEAD"],
-    "AllowedOrigins": ["https://app.contentful.com"],
+    "AllowedOrigins": ["https://app.contentful.com", "https://*.ctfcloud.net"],
     "ExposeHeaders": [],
     "MaxAgeSeconds": 3000
   }

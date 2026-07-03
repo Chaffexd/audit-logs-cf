@@ -81,3 +81,11 @@ Fresh evidence, all commands run against HEAD f333cf0 (deployed bundle = same co
 8. **Final whole-branch review verdict: Ready to merge** (documentation-based access-model disposition accepted; cosmetic polish items remain).
 
 **Outstanding (requires human in the browser):** visual walkthrough of the page location — table renders real events, filters narrow table+charts, three charts draw, DevTools network tab shows only CMA calls + presigned GETs.
+
+## Addendum — 2026-07-03: hosted-app CORS origin
+
+Browser walkthrough surfaced that Contentful serves hosted app bundles from a
+sandboxed per-app origin `https://<uuid>.ctfcloud.net`, NOT
+`https://app.contentful.com` — presigned GETs returned 200 but were blocked by
+CORS. Bucket CORS must allow BOTH `https://app.contentful.com` and
+`https://*.ctfcloud.net`. README, config screen snippet and plan updated.
