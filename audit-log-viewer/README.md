@@ -22,6 +22,15 @@ log files itself and renders the table and charts.
    └────────────────────────────────────────────────────────────────┘
 ```
 
+### Access model — read before installing
+
+Installing this app in a space exposes the **entire organization's** audit
+logs (all spaces, all users' actions) to **every user** who can access that
+space's Apps/page locations. The Function performs no per-user authorization
+of its own — any member of a space where the app is installed can invoke the
+action and read the whole org's audit logs. **Install it only into a
+restricted, admin-only space.**
+
 ## AWS SDK compatibility in the Contentful Functions runtime
 
 The Step-1 gate test passed on 2026-07-02 (full record: `docs/superpowers/plans/gate-result.md` in the repo root). `@aws-sdk/client-s3`, `@aws-sdk/client-sts` and `@aws-sdk/s3-request-presigner` (v3.1078) all run inside the Contentful Functions runtime, with two required adjustments:

@@ -124,7 +124,9 @@ const Page = () => {
           )}
           {state.failedFiles.length > 0 && (
             <Note variant="warning" title={`${state.failedFiles.length} file(s) failed to load`}>
-              Check the bucket CORS configuration (see the app configuration screen).
+              Files can fail to download if the bucket CORS configuration is missing (see the app
+              configuration screen) or if the download outlived the 15-minute pre-signed URL
+              window — reload, or try a narrower date range.
             </Note>
           )}
           {filtered.length === 0 ? (

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildParametersOnSave, type ConfigFormState } from './configParams';
+import { buildParametersOnSave, missingRequiredParameters, type ConfigFormState } from './configParams';
 
 const form: ConfigFormState = {
   bucketName: 'my-bucket',
@@ -41,5 +41,47 @@ describe('buildParametersOnSave', () => {
     const out = buildParametersOnSave(form, {});
     expect(out).not.toHaveProperty('awsAccessKeyId');
     expect(out).not.toHaveProperty('awsSecretAccessKey');
+  });
+});
+
+describe('missingRequiredParameters', () => {
+  const emptyForm: ConfigFormState = {
+    bucketName: '',
+    region: '',
+    prefix: '',
+    roleArn: '',
+    externalId: '',
+    awsAccessKeyId: '',
+    awsSecretAccessKey: '',
+  };
+
+  it('lists all four required names for an empty form and empty saved state', () => {
+    const missing = missingRequiredParameters(emptyForm, {});
+    expect(missing).toEqual(
+      expect.arrayContaining(['bucketName', 'region', 'awsAccessKeyId', 'awsSecretAccessKey']),
+    );
+    expect(missing).toHaveLength(4);
+  });
+
+  it('returns an empty array for a complete form', () => {
+    const missing = missingRequiredParameters(
+      {
+        ...emptyForm,
+        bucketName: 'my-bucket',
+        region: 'eu-west-1',
+        awsAccessKeyId: 'AKIANEW',
+        awsSecretAccessKey: 'newsecret',
+      },
+      {},
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('is satisfied by previously saved (redacted) secrets when the fields are left blank', () => {
+    const missing = missingRequiredParameters(
+      { ...emptyForm, bucketName: 'my-bucket', region: 'eu-west-1' },
+      { awsAccessKeyId: '<redacted-a>', awsSecretAccessKey: '<redacted-b>' },
+    );
+    expect(missing).toEqual([]);
   });
 });

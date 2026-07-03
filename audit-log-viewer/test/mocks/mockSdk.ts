@@ -10,6 +10,10 @@ const mockSdk: any = {
   ids: {
     app: 'test-app',
   },
+  notifier: {
+    error: vi.fn(),
+    success: vi.fn(),
+  },
 };
 
 export { mockSdk };

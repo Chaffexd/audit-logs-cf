@@ -34,6 +34,21 @@ export function buildParametersOnSave(
   return out;
 }
 
+const REQUIRED_TEXT: Array<keyof ConfigFormState> = ['bucketName', 'region'];
+
+/** Names of required parameters that would be empty after this save. */
+export function missingRequiredParameters(
+  form: ConfigFormState,
+  saved: Record<string, unknown>,
+): string[] {
+  const out = buildParametersOnSave(form, saved);
+  const missing: string[] = REQUIRED_TEXT.filter((k) => !out[k]);
+  for (const key of ['awsAccessKeyId', 'awsSecretAccessKey'] as const) {
+    if (!out[key]) missing.push(key);
+  }
+  return missing;
+}
+
 export const EGRESS_IPS = [
   '104.28.4.4/32',
   '104.28.4.5/32',

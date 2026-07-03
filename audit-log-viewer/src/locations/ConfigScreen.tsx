@@ -11,7 +11,12 @@ import {
 } from '@contentful/f36-components';
 import type { ConfigAppSDK } from '@contentful/app-sdk';
 import { useSDK } from '@contentful/react-apps-toolkit';
-import { buildParametersOnSave, EGRESS_IPS, type ConfigFormState } from '../lib/configParams';
+import {
+  buildParametersOnSave,
+  EGRESS_IPS,
+  missingRequiredParameters,
+  type ConfigFormState,
+} from '../lib/configParams';
 
 const EMPTY: ConfigFormState = {
   bucketName: '',
@@ -49,7 +54,7 @@ const corsRule = JSON.stringify(
     {
       AllowedHeaders: ['*'],
       AllowedMethods: ['GET', 'HEAD'],
-      AllowedOrigins: ['https://app.contentful.com', 'http://localhost:3000'],
+      AllowedOrigins: ['https://app.contentful.com'],
       ExposeHeaders: [],
       MaxAgeSeconds: 3000,
     },
@@ -80,6 +85,11 @@ const ConfigScreen = () => {
   const [saved, setSaved] = useState<Record<string, unknown>>({});
 
   const onConfigure = useCallback(async () => {
+    const missing = missingRequiredParameters(form, saved);
+    if (missing.length > 0) {
+      sdk.notifier.error(`Missing required configuration: ${missing.join(', ')}`);
+      return false;
+    }
     const currentState = await sdk.app.getCurrentState();
     return { parameters: buildParametersOnSave(form, saved), targetState: currentState };
   }, [form, saved, sdk]);
@@ -116,9 +126,15 @@ const ConfigScreen = () => {
       <Box padding="spacingXl" style={{ maxWidth: 720, width: '100%' }}>
         <Heading as="h1">Audit Log Viewer configuration</Heading>
         <Note variant="primary" title="Security model">
-          AWS credentials are stored as secure installation parameters and are only readable by
-          the app&apos;s server-side Function. The browser only ever receives short-lived,
-          read-only pre-signed URLs.
+          <Text as="p">
+            AWS credentials are stored as secure installation parameters and are only readable by
+            the app&apos;s server-side Function. The browser only ever receives short-lived,
+            read-only pre-signed URLs.
+          </Text>
+          <Text as="p" marginTop="spacingS">
+            Anyone with access to this space can view the entire organization&apos;s audit logs
+            through this app. Install it only into a space restricted to administrators.
+          </Text>
         </Note>
 
         <FormControl isRequired marginTop="spacingL">
@@ -157,6 +173,13 @@ const ConfigScreen = () => {
             Stored as a secure parameter — never sent to the browser after saving.
           </FormControl.HelpText>
         </FormControl>
+
+        <Note variant="warning" title="After app updates">
+          Contentful clears this app&apos;s saved parameters when a new app bundle is activated.
+          After updating the app, revisit this screen and save the configuration again (secrets
+          must be re-entered if the fields show as unsaved).
+        </Note>
+
         <FormControl>
           <FormControl.Label>IAM role ARN to assume (optional, recommended)</FormControl.Label>
           <TextInput
@@ -181,7 +204,8 @@ const ConfigScreen = () => {
           <Accordion.Item title="Bucket CORS (required)">
             <Text>
               The browser downloads log files via pre-signed URLs, so the bucket must allow GET
-              from the Contentful web app origin:
+              from the Contentful web app origin. For local development, temporarily add
+              http://localhost:3000 to AllowedOrigins.
             </Text>
             <Code>{corsRule}</Code>
           </Accordion.Item>
