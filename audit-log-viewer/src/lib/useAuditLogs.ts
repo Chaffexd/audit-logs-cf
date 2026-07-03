@@ -56,7 +56,9 @@ export function useAuditLogs(sdk: PageAppSDK) {
           Array.from({ length: Math.min(CONCURRENCY, Math.max(files.length, 1)) }, worker),
         );
         events.sort((a, b) => b.time - a.time);
-        const resolved = applyDirectory(events, await directoryPromise);
+        const dir = await directoryPromise;
+        if (dir.users.size === 0 && dir.spaces.size === 0) directoryPromise = null;
+        const resolved = applyDirectory(events, dir);
         setState({ status: 'ready', events: resolved, files, truncated, failedFiles });
       } catch (e) {
         setState({ status: 'error', message: e instanceof Error ? e.message : String(e) });

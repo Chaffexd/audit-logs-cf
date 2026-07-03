@@ -20,8 +20,7 @@ export async function fetchDirectory(sdk: PageAppSDK): Promise<Directory> {
 
   try {
     const space = await sdk.cma.space.get({});
-    const organizationId = (space.sys as { organization?: { sys: { id: string } } }).organization
-      ?.sys.id;
+    const organizationId = space.sys.organization.sys.id;
     if (organizationId) {
       // The app-sdk's PageAppSDK narrows `cma.user` to space-scoped methods
       // (getManyForSpace/getForSpace) only. getManyForOrganization is a real
@@ -37,7 +36,7 @@ export async function fetchDirectory(sdk: PageAppSDK): Promise<Directory> {
           const name = [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email;
           if (name) users.set(u.sys.id, name);
         }
-        if (skip + PAGE >= page.total) break;
+        if (!Number.isFinite(page.total) || skip + PAGE >= page.total || skip >= 5000) break;
       }
     }
   } catch {
