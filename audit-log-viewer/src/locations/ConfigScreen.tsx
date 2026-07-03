@@ -102,7 +102,7 @@ const ConfigScreen = () => {
         setSaved(current);
         const secretKeys = new Set<string>(Object.values(SECRET_FIELDS).flat());
         const next = emptyConfigForm();
-        next.provider = typeof current.provider === 'string' ? (current.provider as Provider) : 's3';
+        next.provider = (['s3', 'azure', 'gcs'] as const).includes(current.provider as Provider) ? (current.provider as Provider) : 's3';
         for (const key of Object.keys(next) as Array<keyof ConfigFormState>) {
           if (key === 'provider' || secretKeys.has(key)) continue;
           const value = current[key];
@@ -127,7 +127,7 @@ const ConfigScreen = () => {
         <Heading as="h1">Audit Log Viewer configuration</Heading>
         <Note variant="primary" title="Security model">
           <Text as="p">
-            AWS credentials are stored as secure installation parameters and are only readable by
+            Storage credentials are stored as secure installation parameters and are only readable by
             the app&apos;s server-side Function. The browser only ever receives short-lived,
             read-only pre-signed URLs.
           </Text>
