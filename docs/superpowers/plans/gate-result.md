@@ -66,3 +66,18 @@ app installation after each upload (`npm run install-app`, added as
 unaffected in normal operation (they save parameters after the bundle is
 already active), but README should note that re-saving configuration is
 needed after an app update.
+
+## Acceptance run — 2026-07-03 (Task 11)
+
+Fresh evidence, all commands run against HEAD f333cf0 (deployed bundle = same commit):
+
+1. **Unit suite:** 36/36 passing across 11 files (`npx vitest run`).
+2. **Build:** exit 0; `build/functions/auditLogBroker.js` produced (386 KB bundle incl. AWS SDK).
+3. **No credentials in the browser bundle:** 0 `AKIA*` matches, 0 secret-value assignments in `build/assets/` (the parameter *names* appear in the config screen code by necessity; values never do).
+4. **Live function:** `listAuditLogFiles 2025-03-10→2025-04-30` → `ok:true`, 52 files, `truncated:false`, presigned URLs (`X-Amz-Signature` present). Bounded seconds-fast response, far under the 32 MB cap.
+5. **Failure modes:** wrong bucket → `ok:false "NoSuchBucket: The specified bucket does not exist"` (no stack, no config echo); empty range → `ok:true, files: []`.
+6. **Secret round-trip:** redacted re-save preserves originals (verified via CMA PUT + successful authenticated invoke).
+7. **History hygiene:** committed IAM CSV purged from all refs (filter-branch + reflog expire + gc); pattern gitignored; key rotation recommended (repo never had a remote).
+8. **Final whole-branch review verdict: Ready to merge** (documentation-based access-model disposition accepted; cosmetic polish items remain).
+
+**Outstanding (requires human in the browser):** visual walkthrough of the page location — table renders real events, filters narrow table+charts, three charts draw, DevTools network tab shows only CMA calls + presigned GETs.
