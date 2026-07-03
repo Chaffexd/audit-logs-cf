@@ -135,7 +135,7 @@ const Page = () => {
             <>
               <ChartsPanel events={filtered} />
               <Box marginTop="spacingL">
-                <Text fontColor="gray600">
+                <Text as="p" fontColor="gray600" marginBottom="spacingM">
                   {filtered.length} event{filtered.length === 1 ? '' : 's'}
                 </Text>
                 <EventsTable events={filtered} />

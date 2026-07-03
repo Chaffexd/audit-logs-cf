@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Pagination, Table, Text } from '@contentful/f36-components';
+import { Badge, Box, Pagination, Table, Text } from '@contentful/f36-components';
 import type { AuditEvent } from '../lib/events';
 
 const ACTIVITY_VARIANT: Record<string, 'positive' | 'primary' | 'negative' | 'warning' | 'secondary'> = {
@@ -61,12 +61,14 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
         </Table.Body>
       </Table>
       {events.length > PAGE_SIZE && (
-        <Pagination
-          activePage={activePage}
-          onPageChange={setPage}
-          itemsPerPage={PAGE_SIZE}
-          totalItems={events.length}
-        />
+        <Box marginTop="spacingM" marginBottom="spacingL">
+          <Pagination
+            activePage={activePage}
+            onPageChange={setPage}
+            itemsPerPage={PAGE_SIZE}
+            totalItems={events.length}
+          />
+        </Box>
       )}
     </>
   );
