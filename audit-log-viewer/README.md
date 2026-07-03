@@ -50,19 +50,45 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
 
 ## AWS IAM setup (customer side)
 
-1. **Read-only role** `contentful-audit-log-reader` with policy:
+### 1. Create the IAM user (AWS Console walkthrough)
+
+1. **IAM → Users → Create user.** Name it e.g. `audit-logs-visualiser`.
+   Leave **"Provide user access to the AWS Management Console" UNCHECKED** —
+   this is a machine identity for the app, not a person (unchecking also
+   skips the Identity Center prompt).
+2. On **Set permissions**, choose **Attach policies directly → Create policy
+   → JSON** and paste the read-only policy below (opens in a new tab; after
+   creating it, refresh the policy list in the original tab, tick it, then
+   **Next → Create user**):
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>" },
-    { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::<bucket>/*contentful-audit-*" }
+    { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::<bucket>/*" }
   ]
 }
 ```
 
-2. **IAM user** for the app with the *only* permission of assuming that role:
+3. Open the created user → **Security credentials → Access keys → Create
+   access key** → use case **"Application running outside AWS"** (or
+   "Other"). Copy the **Access key ID** and **Secret access key** immediately
+   — the secret is shown only once. These two values go into the app's
+   configuration screen (stored as Secret installation parameters).
+
+This direct-key setup is the verified, tested path. The key can list and
+read one bucket and nothing else.
+
+### 2. Optional hardening: STS role assumption
+
+Instead of attaching the read policy to the user directly, you can make the
+user's *only* permission `sts:AssumeRole` into a read-only role — the app
+then assumes the role at request time (fill "role ARN" + "external ID" in
+the app config):
+
+- Role `contentful-audit-log-reader` carries the read-only policy from step 1.
+- The user gets only:
 
 ```json
 {
@@ -73,7 +99,7 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
 }
 ```
 
-   Role trust policy (use any random string as ExternalId and enter it in the app config):
+- Role trust policy (use any random string as ExternalId and enter it in the app config):
 
 ```json
 {
@@ -89,10 +115,9 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
 }
 ```
 
-   (Simpler alternative: skip the role and attach the read-only policy directly
-   to the IAM user; leave "role ARN" blank in the app config.)
+### 3. Bucket CORS (required)
 
-3. **Bucket CORS** — required, because editors' browsers download the log files.
+Required because editors' browsers download the log files.
    Contentful serves hosted app bundles from a sandboxed per-app origin on
    `ctfcloud.net` (not `app.contentful.com`), so both origins are needed:
 
@@ -108,7 +133,9 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
 ]
 ```
 
-4. **Optional IP allowlisting** — the Function's outbound calls always come from
+### 4. Optional IP allowlisting
+
+The Function's outbound calls always come from
    Contentful's static egress IPs: `104.28.4.4/32`, `104.28.4.5/32`,
    `104.28.4.6/32`, `104.28.4.7/32`, `2a09:bac5:fff0:95::/64`,
    `2a09:bac6:fff0:95::/64`. You may add an `aws:SourceIp` condition for these
@@ -163,8 +190,29 @@ npm run install-app   # re-install app + parameters from .env (needed after ever
 The Function cannot run locally (no emulator) — the dev loop is: edit →
 `npm run build && npm run upload` → `npm run invoke`.
 
+## Features
+
+- Date-range loading with per-file progress; filters for **space, actor,
+  action**, plus a free-text **search** over entity IDs, request paths, actor
+  and space names — charts, table and event count all follow the filtered set.
+- Three charts (events over time, top actors, actions) and a paginated table
+  showing time, action, actor, entity, space and request per event.
+- **Name resolution:** actor IDs resolve to real names via the current
+  space's member list, and the current space's ID resolves to its name.
+  Contentful blocks org-scoped CMA calls from inside app iframes ("You can
+  not access the action … from within an app"), so actors who are not
+  members of the space the app runs in — and users who have left the org —
+  remain as raw IDs. Composite IDs like `space/master/appId` are app
+  (machine) identities.
+
 ## Design notes & limits
 
+- The app displays **whatever audit logs are in the bucket** — Contentful
+  delivers one org's logs per configured destination, but the viewer itself
+  does not filter by org, and the org that delivers logs does not need to be
+  the org where the app is installed. (Contentful's "Test connection" file
+  `contentful-audit-logging-connection-test.txt` is ignored by the filename
+  filter.)
 - One app action `listAuditLogFiles(startDate, endDate)` returns at most 120
   presigned URLs (`truncated: true` beyond that — narrow the range).
 - Audit files are flat daily objects named
