@@ -12,7 +12,7 @@ import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FetchHttpHandler } from '@smithy/fetch-http-handler';
 import { MAX_FILES, selectLogFiles } from './select';
-import type { ListResult, LogFileRef, LogStorageProvider, StorageConfig } from './types';
+import type { ListResult, LogStorageProvider, StorageConfig } from './types';
 
 export { MAX_FILES };
 const URL_TTL_SECONDS = 900;

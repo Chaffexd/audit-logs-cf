@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createHmac, createSign, createVerify, generateKeyPairSync, createHash } from 'node:crypto';
+import { createHmac, createVerify, generateKeyPairSync, createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   base64Decode,
