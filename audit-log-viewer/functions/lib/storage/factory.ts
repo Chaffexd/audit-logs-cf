@@ -1,3 +1,4 @@
+import { AzureLogStorage } from './azure';
 import { S3LogStorage } from './s3';
 import type { LogStorageProvider, ProviderConfig } from './types';
 
@@ -7,7 +8,7 @@ export function createStorage(cfg: ProviderConfig): LogStorageProvider {
     case 's3':
       return new S3LogStorage(cfg);
     case 'azure':
-      throw new Error('provider not implemented: azure'); // replaced in Task 3
+      return new AzureLogStorage(cfg);
     case 'gcs':
       throw new Error('provider not implemented: gcs'); // replaced in Task 4
   }
