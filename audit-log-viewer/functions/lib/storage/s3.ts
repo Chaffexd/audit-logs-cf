@@ -11,10 +11,10 @@ import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/clien
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FetchHttpHandler } from '@smithy/fetch-http-handler';
-import { coveredDateFromKey } from '../filenames';
+import { MAX_FILES, selectLogFiles } from './select';
 import type { ListResult, LogFileRef, LogStorageProvider, StorageConfig } from './types';
 
-export const MAX_FILES = 120;
+export { MAX_FILES };
 const URL_TTL_SECONDS = 900;
 
 /**
@@ -83,7 +83,7 @@ export class S3LogStorage implements LogStorageProvider {
   async listLogFiles(startDate: string, endDate: string): Promise<ListResult> {
     const s3 = await this.getClient(this.cfg);
     const prefix = `${this.cfg.prefix ?? ''}contentful-audit-`;
-    const matches: Array<Omit<LogFileRef, 'url'>> = [];
+    const objects: Array<{ key: string; size: number }> = [];
     let token: string | undefined;
     do {
       const page = await s3.send(
@@ -94,18 +94,12 @@ export class S3LogStorage implements LogStorageProvider {
         }),
       );
       for (const obj of page.Contents ?? []) {
-        if (!obj.Key) continue;
-        const coveredDate = coveredDateFromKey(obj.Key);
-        if (coveredDate && coveredDate >= startDate && coveredDate <= endDate) {
-          matches.push({ key: obj.Key, size: obj.Size ?? 0, coveredDate });
-        }
+        if (obj.Key) objects.push({ key: obj.Key, size: obj.Size ?? 0 });
       }
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
 
-    matches.sort((a, b) => b.coveredDate.localeCompare(a.coveredDate));
-    const truncated = matches.length > MAX_FILES;
-    const selected = matches.slice(0, MAX_FILES);
+    const { selected, truncated } = selectLogFiles(objects, startDate, endDate);
     const files = await Promise.all(
       selected.map(async (m) => ({
         ...m,
