@@ -5,6 +5,23 @@ import type { AzureConfig, ListResult, LogStorageProvider } from './types';
 
 export const AZURE_SAS_VERSION = '2022-11-02';
 const URL_TTL_SECONDS = 900;
+const ERROR_DETAIL_MAX_LENGTH = 200;
+
+/**
+ * Extracts a short, non-sensitive detail from an Azure blob-service error body
+ * (XML: <Error><Code>...</Code><Message>...</Message></Error>, sometimes with
+ * <AuthenticationErrorDetail> for signature mismatches). Tolerates empty/absent
+ * bodies and returns '' when nothing usable is found.
+ */
+export function azureErrorDetail(body: string): string {
+  if (!body) return '';
+  const code = /<Code>([^<]*)<\/Code>/.exec(body)?.[1];
+  const authDetail = /<AuthenticationErrorDetail>([^<]*)<\/AuthenticationErrorDetail>/.exec(body)?.[1];
+  const message = /<Message>([^<]*)<\/Message>/.exec(body)?.[1];
+  const detail = authDetail ?? message;
+  const parts = [code, detail].filter((p): p is string => Boolean(p && p.trim()));
+  return parts.join(': ').slice(0, ERROR_DETAIL_MAX_LENGTH);
+}
 
 export interface AzureSasInput {
   permissions: 'r' | 'l';
@@ -44,7 +61,13 @@ export function azureSasStringToSign(i: AzureSasInput): string {
 
 /** Returns the SAS query string (sv/spr/se/sr/sp/sig). */
 export async function azureMintSas(accountKeyBase64: string, i: AzureSasInput): Promise<string> {
-  const sig = await hmacSha256(base64Decode(accountKeyBase64), azureSasStringToSign(i));
+  let keyBytes: Uint8Array;
+  try {
+    keyBytes = base64Decode(accountKeyBase64);
+  } catch {
+    throw new Error('azureAccountKey is not valid base64');
+  }
+  const sig = await hmacSha256(keyBytes, azureSasStringToSign(i));
   const q = new URLSearchParams({
     sv: AZURE_SAS_VERSION,
     spr: 'https',
@@ -66,6 +89,9 @@ export class AzureLogStorage implements LogStorageProvider {
     private readonly cfg: AzureConfig,
     deps: Deps = {},
   ) {
+    if (!/^[a-z0-9]{3,24}$/.test(cfg.azureAccountName)) {
+      throw new Error('azureAccountName must be 3-24 lowercase letters/digits');
+    }
     this.fetchFn = deps.fetchFn ?? fetch;
     this.now = deps.now ?? (() => new Date());
   }
@@ -103,7 +129,10 @@ export class AzureLogStorage implements LogStorageProvider {
         (marker ? `&marker=${encodeURIComponent(marker)}` : '') +
         `&${listSas}`;
       const res = await this.fetchFn(url);
-      if (!res.ok) throw new Error(`Azure list failed: HTTP ${res.status}`);
+      if (!res.ok) {
+        const detail = azureErrorDetail(await res.text());
+        throw new Error(`Azure list failed: HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
+      }
       const doc = new DOMParser().parseFromString(await res.text(), 'text/xml');
       const blobs = doc.getElementsByTagName('Blob');
       for (let i = 0; i < blobs.length; i++) {

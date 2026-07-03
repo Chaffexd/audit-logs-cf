@@ -83,6 +83,23 @@ export function missingRequiredParameters(
   const out = buildParametersOnSave(form, saved);
   const missing: string[] = REQUIRED_TEXT[form.provider].filter((k) => !out[k]);
   for (const key of SECRET_FIELDS[form.provider]) if (!out[key]) missing.push(key);
+  const typedGcsKey = form.provider === 'gcs' ? form.gcsServiceAccountKey.trim() : '';
+  if (typedGcsKey) {
+    let valid = false;
+    try {
+      const parsed = JSON.parse(typedGcsKey) as Record<string, unknown>;
+      valid =
+        typeof parsed.client_email === 'string' &&
+        parsed.client_email.length > 0 &&
+        typeof parsed.private_key === 'string' &&
+        parsed.private_key.length > 0;
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      missing.push('gcsServiceAccountKey (invalid JSON — expected client_email and private_key)');
+    }
+  }
   return missing;
 }
 

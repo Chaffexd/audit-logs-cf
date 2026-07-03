@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { AZURE_SAS_VERSION, AzureLogStorage, azureMintSas, azureSasStringToSign } from '../lib/storage/azure';
+import {
+  AZURE_SAS_VERSION,
+  AzureLogStorage,
+  azureErrorDetail,
+  azureMintSas,
+  azureSasStringToSign,
+} from '../lib/storage/azure';
 import { createStorage } from '../lib/storage/factory';
 import type { AzureConfig } from '../lib/storage/types';
 
@@ -105,6 +111,59 @@ describe('AzureLogStorage.listLogFiles', () => {
         '2026-06-10',
       ),
     ).rejects.toThrow('Azure list failed: HTTP 403');
+  });
+
+  it('appends the upstream error detail when the body has one', async () => {
+    const body =
+      '<?xml version="1.0" encoding="utf-8"?><Error><Code>AuthenticationFailed</Code>' +
+      '<AuthenticationErrorDetail>Signature did not match</AuthenticationErrorDetail></Error>';
+    const fetchFn = vi.fn().mockResolvedValue({ ok: false, status: 403, text: async () => body });
+    await expect(
+      new AzureLogStorage(cfg, { fetchFn: fetchFn as unknown as typeof fetch, now }).listLogFiles(
+        '2026-06-01',
+        '2026-06-10',
+      ),
+    ).rejects.toThrow('Azure list failed: HTTP 403 — AuthenticationFailed: Signature did not match');
+  });
+});
+
+describe('AzureLogStorage input validation', () => {
+  const now = () => new Date('2026-07-04T00:00:00.000Z');
+
+  it('rejects an invalid account name at construction', () => {
+    expect(() => new AzureLogStorage({ ...cfg, azureAccountName: 'Invalid_Name!' })).toThrow(
+      'azureAccountName must be 3-24 lowercase letters/digits',
+    );
+  });
+
+  it('rejects a non-base64 account key when minting a SAS', async () => {
+    const fetchFn = vi.fn();
+    const storage = new AzureLogStorage(
+      { ...cfg, azureAccountKey: 'not-base64!!!' },
+      { fetchFn: fetchFn as unknown as typeof fetch, now },
+    );
+    await expect(storage.listLogFiles('2026-06-01', '2026-06-10')).rejects.toThrow(
+      'azureAccountKey is not valid base64',
+    );
+  });
+});
+
+describe('azureErrorDetail', () => {
+  it('returns "" for an empty or absent body', () => {
+    expect(azureErrorDetail('')).toBe('');
+  });
+
+  it('extracts Code and AuthenticationErrorDetail from an Azure XML error body', () => {
+    const body =
+      '<Error><Code>AuthenticationFailed</Code>' +
+      '<AuthenticationErrorDetail>Signature did not match</AuthenticationErrorDetail></Error>';
+    expect(azureErrorDetail(body)).toBe('AuthenticationFailed: Signature did not match');
+  });
+
+  it('caps the extract at 200 characters', () => {
+    const long = 'x'.repeat(500);
+    const body = `<Error><Code>AuthenticationFailed</Code><Message>${long}</Message></Error>`;
+    expect(azureErrorDetail(body).length).toBeLessThanOrEqual(200);
   });
 });
 

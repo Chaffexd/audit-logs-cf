@@ -8,6 +8,7 @@ import {
   gcsCanonicalQuery,
   gcsCanonicalRequest,
   gcsDatestamps,
+  gcsErrorDetail,
   gcsResourcePath,
   gcsSignedUrl,
   gcsStringToSign,
@@ -97,6 +98,15 @@ describe('gcsAccessToken', () => {
       'GCS token exchange failed: HTTP 401',
     );
   });
+
+  it('appends the upstream error_description when the token endpoint returns one', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue({ ok: false, status: 400, json: async () => ({ error_description: 'invalid_grant' }) });
+    await expect(gcsAccessToken(saKey, fetchFn as unknown as typeof fetch, NOW)).rejects.toThrow(
+      'GCS token exchange failed: HTTP 400 — invalid_grant',
+    );
+  });
 });
 
 describe('GcsLogStorage.listLogFiles', () => {
@@ -144,10 +154,49 @@ describe('GcsLogStorage.listLogFiles', () => {
       ),
     ).rejects.toThrow('GCS list failed: HTTP 403');
   });
+
+  it('appends the upstream error.message when the list API returns one', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'tok' }) })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({ error: { message: 'Invalid Credentials' } }),
+      });
+    await expect(
+      new GcsLogStorage(cfg, { fetchFn: fetchFn as unknown as typeof fetch, now }).listLogFiles(
+        '2026-06-01',
+        '2026-06-10',
+      ),
+    ).rejects.toThrow('GCS list failed: HTTP 403 — Invalid Credentials');
+  });
 });
 
 describe('factory', () => {
   it('routes provider=gcs to GcsLogStorage', () => {
     expect(createStorage({ provider: 'gcs', ...cfg })).toBeInstanceOf(GcsLogStorage);
+  });
+});
+
+describe('gcsErrorDetail', () => {
+  it('returns "" for an empty, absent, or unparseable body', () => {
+    expect(gcsErrorDetail('')).toBe('');
+    expect(gcsErrorDetail(undefined)).toBe('');
+    expect(gcsErrorDetail({})).toBe('');
+    expect(gcsErrorDetail('not json')).toBe('');
+  });
+
+  it('extracts error.message from the JSON API shape', () => {
+    expect(gcsErrorDetail({ error: { message: 'Invalid Credentials' } })).toBe('Invalid Credentials');
+  });
+
+  it('extracts error_description from the OAuth token endpoint shape', () => {
+    expect(gcsErrorDetail({ error_description: 'invalid_grant' })).toBe('invalid_grant');
+  });
+
+  it('caps the extract at 200 characters', () => {
+    const long = 'x'.repeat(500);
+    expect(gcsErrorDetail({ error: { message: long } }).length).toBeLessThanOrEqual(200);
   });
 });

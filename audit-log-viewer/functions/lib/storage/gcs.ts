@@ -6,7 +6,39 @@ const HOST = 'storage.googleapis.com';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/devstorage.read_only';
 const URL_TTL_SECONDS = 900;
+const ERROR_DETAIL_MAX_LENGTH = 200;
 const encoder = new TextEncoder();
+
+/**
+ * Extracts a short, non-sensitive detail from a GCS/OAuth error body. Accepts
+ * either an already-parsed body (object) or a raw string, and tolerates
+ * empty/absent/unparseable bodies, returning '' when nothing usable is found.
+ * Handles the JSON API's `{ error: { message } }` shape and the token
+ * endpoint's `{ error_description }` (and OAuth `{ error }`) shape.
+ */
+export function gcsErrorDetail(body: unknown): string {
+  let parsed: unknown = body;
+  if (typeof body === 'string') {
+    if (!body.trim()) return '';
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return '';
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') return '';
+  const obj = parsed as Record<string, unknown>;
+  const errorField = obj.error;
+  let detail: unknown;
+  if (errorField && typeof errorField === 'object') {
+    detail = (errorField as Record<string, unknown>).message;
+  } else if (typeof errorField === 'string') {
+    detail = errorField;
+  }
+  detail = detail ?? obj.error_description;
+  if (typeof detail !== 'string' || !detail.trim()) return '';
+  return detail.slice(0, ERROR_DETAIL_MAX_LENGTH);
+}
 
 export interface GcsKey {
   client_email: string;
@@ -72,10 +104,26 @@ export async function gcsAccessToken(key: GcsKey, fetchFn: typeof fetch, now: Da
       `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}` +
       `&assertion=${assertion}`,
   });
-  if (!res.ok) throw new Error(`GCS token exchange failed: HTTP ${res.status}`);
+  if (!res.ok) {
+    const detail = gcsErrorDetail(await readGcsErrorBody(res));
+    throw new Error(`GCS token exchange failed: HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
+  }
   const data = (await res.json()) as { access_token?: string };
   if (!data.access_token) throw new Error('GCS token exchange returned no access_token');
   return data.access_token;
+}
+
+/** Reads an error response body defensively: prefers JSON, falls back to text. */
+async function readGcsErrorBody(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    try {
+      return await res.text();
+    } catch {
+      return undefined;
+    }
+  }
 }
 
 type Deps = { fetchFn?: typeof fetch; now?: () => Date };
@@ -107,7 +155,10 @@ export class GcsLogStorage implements LogStorageProvider {
         `?prefix=${encodeURIComponent(prefix)}&fields=${encodeURIComponent('items(name,size),nextPageToken')}` +
         (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
       const res = await this.fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error(`GCS list failed: HTTP ${res.status}`);
+      if (!res.ok) {
+        const detail = gcsErrorDetail(await readGcsErrorBody(res));
+        throw new Error(`GCS list failed: HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
+      }
       const data = (await res.json()) as {
         items?: Array<{ name: string; size?: string | number }>;
         nextPageToken?: string;

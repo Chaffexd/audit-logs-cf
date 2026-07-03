@@ -178,12 +178,14 @@ The Function's outbound calls always come from
 ```json
 [
   {
-    "origin": ["https://app.contentful.com", "https://*.ctfcloud.net"],
+    "origin": ["*"],
     "method": ["GET", "HEAD"],
     "maxAgeSeconds": 3000
   }
 ]
 ```
+
+GCS CORS does not support wildcard subdomains, and the Contentful app iframe runs on a per-app ctfcloud.net origin, so "*" is required. This is safe: the URLs themselves are auth'd by their V4 signature and expire after 15 minutes — CORS adds no access control here.
 
 ## Create the app definition & deploy
 

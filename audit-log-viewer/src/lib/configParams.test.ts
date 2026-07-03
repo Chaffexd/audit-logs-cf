@@ -98,6 +98,44 @@ describe('missingRequiredParameters', () => {
       ),
     ).toEqual([]);
   });
+
+  it('flags a newly typed GCS key that is not valid JSON with client_email/private_key', () => {
+    expect(
+      missingRequiredParameters(
+        { ...emptyConfigForm(), provider: 'gcs', gcsBucketName: 'b', gcsServiceAccountKey: 'not json' },
+        {},
+      ),
+    ).toEqual(['gcsServiceAccountKey (invalid JSON — expected client_email and private_key)']);
+
+    expect(
+      missingRequiredParameters(
+        {
+          ...emptyConfigForm(),
+          provider: 'gcs',
+          gcsBucketName: 'b',
+          gcsServiceAccountKey: JSON.stringify({ client_email: 'a@b.iam.gserviceaccount.com' }),
+        },
+        {},
+      ),
+    ).toEqual(['gcsServiceAccountKey (invalid JSON — expected client_email and private_key)']);
+  });
+
+  it('passes a newly typed GCS key with the required client_email and private_key fields', () => {
+    expect(
+      missingRequiredParameters(
+        {
+          ...emptyConfigForm(),
+          provider: 'gcs',
+          gcsBucketName: 'b',
+          gcsServiceAccountKey: JSON.stringify({
+            client_email: 'a@b.iam.gserviceaccount.com',
+            private_key: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n',
+          }),
+        },
+        {},
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('EGRESS_IPS', () => {

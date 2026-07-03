@@ -147,6 +147,10 @@ const ConfigScreen = () => {
             <Select.Option value="azure">Azure Blob Storage</Select.Option>
             <Select.Option value="gcs">Google Cloud Storage</Select.Option>
           </Select>
+          <FormControl.HelpText>
+            Switching provider replaces the saved configuration — the previous provider&apos;s
+            credentials are removed on save and must be re-entered if you switch back.
+          </FormControl.HelpText>
         </FormControl>
 
         {form.provider === 's3' && (
@@ -308,7 +312,7 @@ const ConfigScreen = () => {
                 {JSON.stringify(
                   [
                     {
-                      origin: ['https://app.contentful.com', 'https://*.ctfcloud.net'],
+                      origin: ['*'],
                       method: ['GET', 'HEAD'],
                       maxAgeSeconds: 3000,
                     },
@@ -317,6 +321,12 @@ const ConfigScreen = () => {
                   2,
                 )}
               </Code>
+              <Text marginTop="spacingS">
+                GCS CORS does not support wildcard subdomains, and the Contentful app iframe runs
+                on a per-app ctfcloud.net origin, so &quot;*&quot; is required. This is safe: the
+                URLs themselves are auth&apos;d by their V4 signature and expire after 15
+                minutes — CORS adds no access control here.
+              </Text>
             </Accordion.Item>
           )}
           <Accordion.Item title="Function egress IPs (optional allowlisting)">
