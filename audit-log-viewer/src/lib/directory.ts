@@ -39,8 +39,9 @@ export async function fetchDirectory(sdk: PageAppSDK): Promise<Directory> {
         if (!Number.isFinite(page.total) || skip + PAGE >= page.total || skip >= 5000) break;
       }
     }
-  } catch {
+  } catch (err) {
     // no org-user permission — leave ids unresolved
+    console.warn('[audit-log-viewer] user directory lookup failed:', err);
   }
 
   try {
@@ -49,8 +50,8 @@ export async function fetchDirectory(sdk: PageAppSDK): Promise<Directory> {
     const spaceClient = sdk.cma.space as unknown as PlainClientAPI['space'];
     const page = await spaceClient.getMany({ query: { limit: PAGE } });
     for (const s of page.items) spaces.set(s.sys.id, s.name);
-  } catch {
-    // ignore
+  } catch (err) {
+    console.warn('[audit-log-viewer] space directory lookup failed:', err);
   }
 
   return { users, spaces };
