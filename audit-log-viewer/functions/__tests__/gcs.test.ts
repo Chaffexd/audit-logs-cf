@@ -102,7 +102,7 @@ describe('gcsAccessToken', () => {
   it('appends the upstream error_description when the token endpoint returns one', async () => {
     const fetchFn = vi
       .fn()
-      .mockResolvedValue({ ok: false, status: 400, json: async () => ({ error_description: 'invalid_grant' }) });
+      .mockResolvedValue({ ok: false, status: 400, text: async () => JSON.stringify({ error_description: 'invalid_grant' }), json: async () => ({ error_description: 'invalid_grant' }) });
     await expect(gcsAccessToken(saKey, fetchFn as unknown as typeof fetch, NOW)).rejects.toThrow(
       'GCS token exchange failed: HTTP 400 — invalid_grant',
     );
@@ -162,6 +162,7 @@ describe('GcsLogStorage.listLogFiles', () => {
       .mockResolvedValueOnce({
         ok: false,
         status: 403,
+        text: async () => JSON.stringify({ error: { message: 'Invalid Credentials' } }),
         json: async () => ({ error: { message: 'Invalid Credentials' } }),
       });
     await expect(

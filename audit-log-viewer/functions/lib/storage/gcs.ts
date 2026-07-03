@@ -113,16 +113,18 @@ export async function gcsAccessToken(key: GcsKey, fetchFn: typeof fetch, now: Da
   return data.access_token;
 }
 
-/** Reads an error response body defensively: prefers JSON, falls back to text. */
+/** Reads an error response body defensively: text once, then try JSON. */
 async function readGcsErrorBody(res: Response): Promise<unknown> {
+  let text: string;
   try {
-    return await res.json();
+    text = await res.text();
   } catch {
-    try {
-      return await res.text();
-    } catch {
-      return undefined;
-    }
+    return undefined;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
   }
 }
 
