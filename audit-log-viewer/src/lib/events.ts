@@ -72,6 +72,30 @@ export function eventsPerDay(events: AuditEvent[]): { date: string; count: numbe
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
+export interface EventFilters {
+  actor?: string;
+  activity?: string;
+  spaceId?: string;
+  query?: string;
+}
+
+/** Case-insensitive substring search over the fields users actually hunt for. */
+export function filterEvents(events: AuditEvent[], f: EventFilters): AuditEvent[] {
+  const q = (f.query ?? '').trim().toLowerCase();
+  return events.filter(
+    (e) =>
+      (!f.actor || e.actorName === f.actor) &&
+      (!f.activity || e.activity === f.activity) &&
+      (!f.spaceId || e.spaceId === f.spaceId) &&
+      (!q ||
+        e.entityId.toLowerCase().includes(q) ||
+        e.entityType.toLowerCase().includes(q) ||
+        e.path.toLowerCase().includes(q) ||
+        e.actorName.toLowerCase().includes(q) ||
+        e.spaceName.toLowerCase().includes(q)),
+  );
+}
+
 export function topBy(
   events: AuditEvent[],
   key: (e: AuditEvent) => string,

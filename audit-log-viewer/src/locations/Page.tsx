@@ -16,6 +16,7 @@ import { useSDK } from '@contentful/react-apps-toolkit';
 import { EventsTable } from '../components/EventsTable';
 import { ChartsPanel } from '../components/ChartsPanel';
 import { useAuditLogs } from '../lib/useAuditLogs';
+import { filterEvents } from '../lib/events';
 
 const daysAgoIso = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -26,16 +27,20 @@ const Page = () => {
   const [endDate, setEndDate] = useState(daysAgoIso(1));
   const [actor, setActor] = useState('');
   const [activity, setActivity] = useState('');
+  const [space, setSpace] = useState('');
+  const [query, setQuery] = useState('');
 
   const events = state.status === 'ready' ? state.events : [];
   const actors = useMemo(() => [...new Set(events.map((e) => e.actorName))].sort(), [events]);
   const activities = useMemo(() => [...new Set(events.map((e) => e.activity))].sort(), [events]);
+  const spaceOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of events) if (e.spaceId) m.set(e.spaceId, e.spaceName || e.spaceId);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [events]);
   const filtered = useMemo(
-    () =>
-      events.filter(
-        (e) => (!actor || e.actorName === actor) && (!activity || e.activity === activity),
-      ),
-    [events, actor, activity],
+    () => filterEvents(events, { actor, activity, spaceId: space, query }),
+    [events, actor, activity, space, query],
   );
 
   return (
@@ -66,6 +71,8 @@ const Page = () => {
             // Stale filters from a previous load can silently hide fresh results.
             setActor('');
             setActivity('');
+            setSpace('');
+            setQuery('');
             load(startDate, endDate);
           }}
         >
@@ -73,6 +80,26 @@ const Page = () => {
         </Button>
         {state.status === 'ready' && (
           <>
+            <FormControl marginBottom="none">
+              <FormControl.Label>Search</FormControl.Label>
+              <TextInput
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Entity ID, path, actor…"
+                style={{ minWidth: 220 }}
+              />
+            </FormControl>
+            <FormControl marginBottom="none">
+              <FormControl.Label>Space</FormControl.Label>
+              <Select value={space} onChange={(e) => setSpace(e.target.value)}>
+                <Select.Option value="">All spaces</Select.Option>
+                {spaceOptions.map(([id, name]) => (
+                  <Select.Option key={id} value={id}>
+                    {name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </FormControl>
             <FormControl marginBottom="none">
               <FormControl.Label>Actor</FormControl.Label>
               <Select value={actor} onChange={(e) => setActor(e.target.value)}>
