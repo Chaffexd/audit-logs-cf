@@ -25,3 +25,21 @@ export interface StorageConfig {
   awsAccessKeyId: string;
   awsSecretAccessKey: string;
 }
+
+export interface AzureConfig {
+  azureAccountName: string;
+  azureContainerName: string;
+  prefix?: string;
+  azureAccountKey: string; // base64 account key — Secret installation parameter
+}
+
+export interface GcsConfig {
+  gcsBucketName: string;
+  prefix?: string;
+  gcsServiceAccountKey: string; // full service-account JSON — Secret installation parameter
+}
+
+export type ProviderConfig =
+  | ({ provider: 's3' } & StorageConfig)
+  | ({ provider: 'azure' } & AzureConfig)
+  | ({ provider: 'gcs' } & GcsConfig);

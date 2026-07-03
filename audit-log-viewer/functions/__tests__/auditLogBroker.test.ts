@@ -69,3 +69,73 @@ describe('auditLogBroker handler', () => {
     expect(JSON.stringify(res)).not.toContain('at ');
   });
 });
+
+describe('provider routing and validation', () => {
+  const listLogFiles = vi.fn(async () => ({ files: [], truncated: false }));
+
+  it('defaults to s3 when provider is absent and routes the s3 config', async () => {
+    const factory = vi.fn(() => ({ listLogFiles }));
+    const handler = makeHandler(factory);
+    await handler(event({ startDate: '2026-06-01', endDate: '2026-06-10' }), context(goodParams));
+    expect(factory).toHaveBeenCalledWith(expect.objectContaining({ provider: 's3', bucketName: 'b' }));
+  });
+
+  it('routes azure config when provider=azure', async () => {
+    const factory = vi.fn(() => ({ listLogFiles }));
+    const handler = makeHandler(factory);
+    const res = await handler(
+      event({ startDate: '2026-06-01', endDate: '2026-06-10' }),
+      context({
+        provider: 'azure',
+        azureAccountName: 'acct',
+        azureContainerName: 'logs',
+        azureAccountKey: 'a2V5',
+      }),
+    );
+    expect(res).toEqual({ ok: true, files: [], truncated: false });
+    expect(factory).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'azure', azureAccountName: 'acct' }),
+    );
+  });
+
+  it('reports azure missing params by name', async () => {
+    const handler = makeHandler(() => ({ listLogFiles }));
+    const res = (await handler(
+      event({ startDate: '2026-06-01', endDate: '2026-06-10' }),
+      context({ provider: 'azure', azureAccountName: 'acct' }),
+    )) as { ok: boolean; error: string };
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('azureContainerName');
+  });
+
+  it('validates gcs service-account JSON shape', async () => {
+    const handler = makeHandler(() => ({ listLogFiles }));
+    const res = (await handler(
+      event({ startDate: '2026-06-01', endDate: '2026-06-10' }),
+      context({ provider: 'gcs', gcsBucketName: 'b', gcsServiceAccountKey: '{"nope":1}' }),
+    )) as { ok: boolean; error: string };
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('client_email');
+  });
+
+  it('accepts valid gcs params', async () => {
+    const factory = vi.fn(() => ({ listLogFiles }));
+    const handler = makeHandler(factory);
+    const key = JSON.stringify({ client_email: 'x@y.iam.gserviceaccount.com', private_key: 'PEM' });
+    const res = await handler(
+      event({ startDate: '2026-06-01', endDate: '2026-06-10' }),
+      context({ provider: 'gcs', gcsBucketName: 'b', gcsServiceAccountKey: key }),
+    );
+    expect(res).toEqual({ ok: true, files: [], truncated: false });
+  });
+
+  it('rejects unknown providers cleanly', async () => {
+    const handler = makeHandler(() => ({ listLogFiles }));
+    const res = (await handler(
+      event({ startDate: '2026-06-01', endDate: '2026-06-10' }),
+      context({ provider: 'ftp' }),
+    )) as { ok: boolean; error: string };
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('Unknown storage provider');
+  });
+});
