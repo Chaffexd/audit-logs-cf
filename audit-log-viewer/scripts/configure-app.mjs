@@ -12,13 +12,22 @@ const ids = { organizationId: CONTENTFUL_ORG_ID, appDefinitionId: CONTENTFUL_APP
 const def = await client.appDefinition.get(ids);
 def.parameters = {
   installation: [
+    { id: 'provider', name: 'Storage provider (s3 | azure | gcs; empty = s3)', type: 'Symbol' },
+    { id: 'prefix', name: 'Object key prefix (optional, must end with /)', type: 'Symbol' },
+    // Amazon S3
     { id: 'bucketName', name: 'S3 bucket name', type: 'Symbol' },
     { id: 'region', name: 'AWS region (e.g. eu-west-1)', type: 'Symbol' },
-    { id: 'prefix', name: 'S3 key prefix (optional, must end with /)', type: 'Symbol' },
     { id: 'roleArn', name: 'IAM role ARN to assume (optional)', type: 'Symbol' },
     { id: 'externalId', name: 'STS external ID (optional)', type: 'Symbol' },
     { id: 'awsAccessKeyId', name: 'AWS access key ID', type: 'Secret' },
     { id: 'awsSecretAccessKey', name: 'AWS secret access key', type: 'Secret' },
+    // Azure Blob Storage
+    { id: 'azureAccountName', name: 'Azure storage account name', type: 'Symbol' },
+    { id: 'azureContainerName', name: 'Azure container name', type: 'Symbol' },
+    { id: 'azureAccountKey', name: 'Azure storage account key', type: 'Secret' },
+    // Google Cloud Storage
+    { id: 'gcsBucketName', name: 'GCS bucket name', type: 'Symbol' },
+    { id: 'gcsServiceAccountKey', name: 'GCS service account key (JSON)', type: 'Secret' },
   ],
 };
 await client.appDefinition.update(ids, def);
