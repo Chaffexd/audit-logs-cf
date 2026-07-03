@@ -31,6 +31,20 @@ of its own — any member of a space where the app is installed can invoke the
 action and read the whole org's audit logs. **Install it only into a
 restricted, admin-only space.**
 
+## Storage providers
+
+| provider | list mechanism | browser URLs | credentials (Secret params) | status |
+|---|---|---|---|---|
+| `s3` (default) | ListObjectsV2 (AWS SDK v3) | presigned GET, 15 min | `awsAccessKeyId` + `awsSecretAccessKey` (optional STS role) | **verified live** |
+| `azure` | List Blobs REST + container SAS | per-blob SAS, 15 min | `azureAccountKey` | implemented + unit-tested, **not yet verified against live storage** |
+| `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | implemented + unit-tested, **not yet verified against live storage** |
+
+Azure and GCS are built on plain `fetch` + WebCrypto (no provider SDKs) with
+signing verified in unit tests against an independent implementation. Until a
+live verification run happens, treat them as beta: the first real installation
+should smoke-test with `npm run invoke` and report errors (the Function logs
+name the failing stage).
+
 ## AWS SDK compatibility in the Contentful Functions runtime
 
 The Step-1 gate test passed on 2026-07-02 (full record: `docs/superpowers/plans/gate-result.md` in the repo root). `@aws-sdk/client-s3`, `@aws-sdk/client-sts` and `@aws-sdk/s3-request-presigner` (v3.1078) all run inside the Contentful Functions runtime, with two required adjustments:
@@ -142,6 +156,35 @@ The Function's outbound calls always come from
    on `s3:ListBucket` / `sts:AssumeRole`. **Do not** put an IP condition on
    `s3:GetObject`: pre-signed downloads come from your editors' browser IPs.
 
+## Azure Blob setup (customer side)
+
+1. Storage account → **Security + networking → Access keys** → copy key1.
+2. App config screen: provider "Azure Blob Storage", account name, container
+   name, account key. The key stays server-side; browsers only ever receive
+   15-minute single-blob SAS URLs.
+3. **Blob CORS** (storage account → Resource sharing (CORS) → Blob service):
+   allowed origins `https://app.contentful.com` and `https://*.ctfcloud.net`,
+   methods GET, HEAD; max age 3000.
+
+## Google Cloud Storage setup (customer side)
+
+1. Create a service account; grant it **Storage Object Viewer** on the bucket
+   (bucket → Permissions → Grant access).
+2. Service account → Keys → **Add key → JSON**; paste the downloaded file's
+   entire content into the app config screen ("Service account key (JSON)").
+3. **Bucket CORS** — save as `cors.json` and apply with
+   `gsutil cors set cors.json gs://<bucket>`:
+
+```json
+[
+  {
+    "origin": ["https://app.contentful.com", "https://*.ctfcloud.net"],
+    "method": ["GET", "HEAD"],
+    "maxAgeSeconds": 3000
+  }
+]
+```
+
 ## Create the app definition & deploy
 
 ```bash
@@ -177,6 +220,12 @@ Saving the configuration without retyping the secrets **preserves the stored val
 | `externalId` | Symbol | no | STS external id for the trust policy |
 | `awsAccessKeyId` | **Secret** | yes | never readable by the browser |
 | `awsSecretAccessKey` | **Secret** | yes | never readable by the browser |
+| `provider` | Symbol | no | `s3` (default), `azure`, or `gcs` |
+| `azureAccountName` | Symbol | azure | storage account name |
+| `azureContainerName` | Symbol | azure | container receiving the audit logs |
+| `azureAccountKey` | **Secret** | azure | storage account access key |
+| `gcsBucketName` | Symbol | gcs | bucket receiving the audit logs |
+| `gcsServiceAccountKey` | **Secret** | gcs | full JSON key of a Storage Object Viewer service account |
 
 ## Local development
 
@@ -189,6 +238,13 @@ npm run install-app   # re-install app + parameters from .env (needed after ever
 
 The Function cannot run locally (no emulator) — the dev loop is: edit →
 `npm run build && npm run upload` → `npm run invoke`.
+
+`npm run install-app` reads its provider from `.env`. For S3 (default) use
+the `AWS_*` variables shown above. To install against Azure instead, set
+`PROVIDER=azure` plus `AZURE_ACCOUNT_NAME` / `AZURE_CONTAINER_NAME` /
+`AZURE_ACCOUNT_KEY`. To install against GCS, set `PROVIDER=gcs` plus
+`GCS_BUCKET_NAME` / `GCS_SERVICE_ACCOUNT_KEY_FILE` (path to the downloaded
+service account JSON key file).
 
 ## Features
 
