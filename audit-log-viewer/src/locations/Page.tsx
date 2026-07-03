@@ -39,7 +39,7 @@ const Page = () => {
   );
 
   return (
-    <Box padding="spacingXl" style={{ maxWidth: 1200, margin: '0 auto' }}>
+    <Box padding="spacingXl" style={{ width: '100%' }}>
       <Heading as="h1">Audit logs</Heading>
       <Text fontColor="gray600">
         Who did what, when — read from your audit-log bucket. Log files cover full days (UTC) and

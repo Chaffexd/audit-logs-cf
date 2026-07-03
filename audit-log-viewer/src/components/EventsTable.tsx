@@ -34,7 +34,9 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
           {pageEvents.map((e, i) => (
             <Table.Row key={`${e.time}-${e.entityId}-${i}`}>
               <Table.Cell>
-                <Text fontColor="gray700">{e.timeIso.replace('T', ' ').slice(0, 19)}</Text>
+                <Text fontColor="gray700" style={{ whiteSpace: 'nowrap' }}>
+                  {e.timeIso.replace('T', ' ').slice(0, 19)}
+                </Text>
               </Table.Cell>
               <Table.Cell>
                 <Badge variant={ACTIVITY_VARIANT[e.activity] ?? 'secondary'}>{e.activity}</Badge>
