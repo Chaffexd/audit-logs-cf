@@ -37,7 +37,7 @@ restricted, admin-only space.**
 |---|---|---|---|---|
 | `s3` (default) | ListObjectsV2 (AWS SDK v3) | presigned GET, 15 min | `awsAccessKeyId` + `awsSecretAccessKey` (optional STS role) | **verified live** |
 | `azure` | List Blobs REST + container SAS | per-blob SAS, 15 min | `azureAccountKey` | implemented + unit-tested, **not yet verified against live storage** |
-| `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | **verified live** (2026-07-06: list + signed-URL download against a real bucket) |
+| `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | **verified live** (2026-07-06: listing, signed-URL download and in-app browser view against a real bucket) |
 
 One live-verification finding baked into the code: the Functions runtime
 rejects calls to a detached `fetch` reference ("Illegal invocation") — both
@@ -173,12 +173,27 @@ The Function's outbound calls always come from
 
 ## Google Cloud Storage setup (customer side)
 
-1. Create a service account; grant it **Storage Object Viewer** on the bucket
-   (bucket → Permissions → Grant access).
-2. Service account → Keys → **Add key → JSON**; paste the downloaded file's
+1. Create a service account (IAM & Admin → Service Accounts → Create; no
+   project-level roles needed).
+2. Grant it access on the **bucket**: bucket → Permissions → Grant access →
+   the service account's email → role **Storage Object Viewer**. Watch the
+   role name: **"Storage Viewer" is a different role** that can read bucket
+   metadata but NOT list objects — it fails with
+   `storage.objects.list denied`. You need Storage **Object** Viewer.
+3. Service account → Keys → **Add key → JSON**; paste the downloaded file's
    entire content into the app config screen ("Service account key (JSON)").
-3. **Bucket CORS** — save as `cors.json` and apply with
-   `gsutil cors set cors.json gs://<bucket>`:
+4. **Bucket CORS** — required for browser downloads, and it **cannot be set
+   from the Cloud Console UI**; use Cloud Shell (the `>_` icon in the console
+   toolbar) or a local `gcloud`:
+
+```bash
+echo '[{"origin": ["*"], "method": ["GET", "HEAD"], "maxAgeSeconds": 3000}]' > cors.json
+gcloud storage buckets update gs://<bucket> --cors-file=cors.json
+```
+
+   (Alternatively PATCH the bucket via the JSON API with a token whose role
+   temporarily includes bucket update rights, then drop the role again.)
+   The applied policy, for reference:
 
 ```json
 [
