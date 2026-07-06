@@ -1,23 +1,24 @@
 # Audit Log Viewer — Contentful App
 
-View and filter your organisation's Contentful audit logs (delivered to your own
-AWS S3 bucket) from a page inside the Contentful web app.
+View and filter your organisation's Contentful audit logs — delivered to your
+own **AWS S3 bucket, Azure Blob container, or Google Cloud Storage bucket** —
+from a page inside the Contentful web app.
 
-**Security model:** the browser never sees AWS credentials. A Contentful-hosted
-App Action Function holds them (secure installation parameters), optionally
-assumes a read-only IAM role via STS, lists matching log files, and returns
-short-lived (15 min) pre-signed GET URLs. The browser fetches and parses the
-log files itself and renders the table and charts.
+**Security model:** the browser never sees cloud credentials. A
+Contentful-hosted App Action Function holds them (secure installation
+parameters), lists matching log files, and returns short-lived (15 min)
+time-limited GET URLs (S3 presigned / Azure SAS / GCS V4-signed). The browser
+fetches and parses the log files itself and renders the table and charts.
 
 ```
 ┌─────────────────────┐   app action call    ┌──────────────────────────┐
 │ Page location (React│ ───────────────────► │ Function "auditLogBroker"│
 │ + Forma 36, iframe) │ ◄─────────────────── │ (Contentful-hosted)      │
-│ no secrets          │   presigned URLs     │ Secret params → STS → S3 │
+│ no secrets          │   signed URLs        │ Secret params → sign     │
 └─────────┬───────────┘                      └────────────┬─────────────┘
-          │  GET (presigned, CORS)                        │ ListObjectsV2
+          │  GET (signed URL, CORS)                       │ list objects
           ▼                                               ▼
-   ┌──────────────────────── your S3 bucket ────────────────────────┐
+   ┌──────────── your S3 bucket / Azure container / GCS bucket ─────┐
    │ contentful-audit-<orgId>-<YYYYMMDDTHHMMSSsssZ>.json (daily)    │
    └────────────────────────────────────────────────────────────────┘
 ```
@@ -48,6 +49,22 @@ All three providers are built on plain `fetch` + WebCrypto (no provider
 SDKs; S3 uses the AWS SDK) and have been verified against live storage:
 listing, time-limited URL minting, and download.
 
+## Quick start — from zero to reading data
+
+1. **Contentful side:** an org admin configures audit-log delivery
+   (Organization settings → Audit logs) to your S3 bucket / Azure container /
+   GCS bucket — see Contentful's setup guide in Prerequisites. Files arrive
+   daily; each covers the previous day. (For a dry run you can skip this and
+   upload any correctly-named `contentful-audit-*.json` file yourself.)
+2. **Cloud side:** follow the provider section below — create a read-only
+   machine credential and set the storage CORS rule.
+3. **Deploy the app** (once per org): "Create the app definition & deploy".
+4. **Install + configure:** install the app into an admin-only space, pick
+   your provider on the configuration screen, enter the credential, save.
+5. **Read the data:** open the space's Apps menu → Audit Log Viewer, set a
+   date range covering delivered files, click **Load logs**. Filter by
+   space/actor/action or search; charts and table follow the filters.
+
 ## AWS SDK compatibility in the Contentful Functions runtime
 
 The Step-1 gate test passed on 2026-07-02 (full record: `docs/superpowers/plans/gate-result.md` in the repo root). `@aws-sdk/client-s3`, `@aws-sdk/client-sts` and `@aws-sdk/s3-request-presigner` (v3.1078) all run inside the Contentful Functions runtime, with two required adjustments:
@@ -59,11 +76,13 @@ The manifest's `allowNetworks: ["*.amazonaws.com"]` wildcard was accepted at bui
 
 ## Prerequisites
 
-- Contentful org on a plan with **Functions** (Premium) and **Audit Logs** enabled,
-  with audit-log delivery to S3 already configured
+- Contentful org on a plan with **Functions** (Premium) and **Audit Logs**
+  enabled, with audit-log delivery configured to one of the three supported
+  destinations
   (https://www.contentful.com/developers/docs/tutorials/general/audit-logs/).
-- Node 20+, a CMA token with org admin rights.
-- AWS access to create one IAM user (and ideally one IAM role).
+- Node 20+, a CMA token with org admin rights (deploy time only).
+- Rights in your cloud account to create one read-only machine credential:
+  AWS IAM user, Azure storage-account key access, or a GCP service account.
 
 ## AWS IAM setup (customer side)
 
@@ -161,13 +180,32 @@ The Function's outbound calls always come from
 
 ## Azure Blob setup (customer side)
 
-1. Storage account → **Security + networking → Access keys** → copy key1.
-2. App config screen: provider "Azure Blob Storage", account name, container
-   name, account key. The key stays server-side; browsers only ever receive
-   15-minute single-blob SAS URLs.
-3. **Blob CORS** (storage account → Resource sharing (CORS) → Blob service):
-   allowed origins `https://app.contentful.com` and `https://*.ctfcloud.net`,
-   methods GET, HEAD; max age 3000.
+1. **Storage account** — Create a resource → Storage account (Standard
+   performance, LRS is fine). The account name must be **3–24 lowercase
+   letters/digits** — the app validates this and rejects anything else.
+   Wait for the deployment to complete (~1 minute), then **Go to resource**.
+2. **Container** — storage account → Containers → **+ Container** (private
+   access level, the default). This is the container Contentful delivers
+   audit logs into.
+3. **Access key** — storage account left menu → **Security + networking →
+   Access keys** → **Show keys** → copy **key1**'s *Key* value (the long
+   base64 string — not the connection string). This is the only credential
+   the app needs; it stays server-side and browsers only ever receive
+   15-minute single-blob SAS URLs. Note: Access keys and CORS are blades
+   *inside the storage account resource*, not entries in the global "All
+   services" catalog — open the storage account first.
+4. **Blob CORS** — storage account left menu → **Settings → Resource sharing
+   (CORS)** → **Blob service** tab → add a row and Save:
+
+   | Allowed origins | Allowed methods | Allowed headers | Exposed headers | Max age |
+   |---|---|---|---|---|
+   | `https://app.contentful.com,https://*.ctfcloud.net` | `GET,HEAD` | `*` | `*` | `3000` |
+
+5. **App config screen:** provider "Azure Blob Storage" → account name,
+   container name, account key → Save.
+6. Housekeeping: Azure lets you rotate key1/key2 independently (Access keys →
+   Rotate) — if the key is ever exposed, rotate it and re-enter it in the
+   app configuration.
 
 ## Google Cloud Storage setup (customer side)
 
@@ -222,10 +260,26 @@ npm run configure-app           # installation parameters + app action
 
 ## Install & configure
 
-Install the app into a space (Apps → Custom apps). On the configuration screen
-enter: bucket name, region, optional key prefix, AWS access key id + secret
-(stored as **Secret** parameters), optional role ARN + external ID. The screen
-also shows the IAM policy, CORS rule and egress IPs to copy.
+Install the app into a space (Apps → Custom apps). On the configuration
+screen, pick your **storage provider** from the dropdown — the credential
+fields switch accordingly:
+
+- **Amazon S3:** bucket name, region, access key id + secret (optional role
+  ARN + external ID for STS hardening).
+- **Azure Blob Storage:** storage account name, container name, account key.
+- **Google Cloud Storage:** bucket name, service-account key (paste the whole
+  JSON file).
+
+All credential fields are stored as **Secret** installation parameters. An
+optional key prefix applies to every provider (only if your files live under
+a folder; must end with `/`). The screen also shows the provider-specific
+setup steps (IAM policy / CORS / egress IPs) to copy. Two behaviors to know:
+
+- **Switching provider replaces the saved configuration** — the previous
+  provider's credentials are removed on save and must be re-entered if you
+  switch back.
+- **After every app update** (new bundle activation) Contentful clears the
+  saved parameters — revisit this screen and save again.
 
 Saving the configuration without retyping the secrets **preserves the stored values**: verified against the platform — re-sending the redacted placeholders on save leaves the original secrets intact and the Function continues to authenticate.
 
@@ -298,5 +352,6 @@ service account JSON key file).
   since Contentful documents only ".json".
 - Aggregation happens client-side from the already-downloaded events, keeping
   the Function inside its CPU/time limits and the 32 MB response cap.
-- Storage access is behind `functions/lib/storage/` (`LogStorageProvider`) so a
-  second provider (Azure/GCS) can be added without touching the handler or UI.
+- Storage access is behind `functions/lib/storage/` (`LogStorageProvider`);
+  S3, Azure Blob and GCS are implemented, and further providers can be added
+  without touching the handler or UI.
