@@ -28,10 +28,10 @@ const CURSOR_WASH = 'rgba(12,20,28,0.04)';
 
 const tooltipContentStyle: React.CSSProperties = {
   background: SURFACE,
-  border: '1px solid rgba(11,11,11,0.10)',
-  borderRadius: 6,
-  padding: '6px 10px',
-  boxShadow: '0 2px 6px rgba(11,11,11,0.08)',
+  border: `1px solid ${tokens.colorElementMid}`,
+  borderRadius: tokens.borderRadiusMedium,
+  padding: `${tokens.spacingXs} ${tokens.spacingS}`,
+  boxShadow: tokens.boxShadowDefault,
 };
 
 /**
@@ -48,9 +48,9 @@ const makeTooltip =
       <div style={tooltipContentStyle}>
         <Flex alignItems="center" gap="spacingXs">
           <span style={{ display: 'inline-block', width: 10, height: 2, background: color, borderRadius: 1 }} />
-          <strong style={{ color: INK_PRIMARY, fontSize: 13 }}>{payload[0]?.value}</strong>
+          <strong style={{ color: INK_PRIMARY, fontSize: tokens.fontSizeM }}>{payload[0]?.value}</strong>
         </Flex>
-        <div style={{ color: AXIS_TICK, fontSize: 11, marginTop: 2 }}>{label}</div>
+        <div style={{ color: AXIS_TICK, fontSize: tokens.fontSizeS, marginTop: tokens.spacing2Xs }}>{label}</div>
       </div>
     );
   };
@@ -58,7 +58,7 @@ const makeTooltip =
 const Card = ({ title, children }: { title: string; children: ReactNode }) => (
   <Box
     padding="spacingM"
-    style={{ border: '1px solid rgba(11,11,11,0.10)', borderRadius: 6, flex: '1 1 320px', minWidth: 320 }}
+    style={{ border: `1px solid ${tokens.colorElementMid}`, borderRadius: tokens.borderRadiusMedium, flex: '1 1 320px', minWidth: 320 }}
   >
     <Subheading marginBottom="spacingS">{title}</Subheading>
     <div style={{ width: '100%', height: 220 }}>{children}</div>
@@ -79,13 +79,13 @@ export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
             <CartesianGrid stroke={GRIDLINE} vertical={false} />
             <XAxis
               dataKey="date"
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />
@@ -108,7 +108,7 @@ export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
             <XAxis
               type="number"
               allowDecimals={false}
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />
@@ -116,7 +116,7 @@ export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
               type="category"
               dataKey="name"
               width={120}
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />
@@ -131,13 +131,13 @@ export const ChartsPanel = ({ events }: { events: AuditEvent[] }) => {
             <CartesianGrid stroke={GRIDLINE} vertical={false} />
             <XAxis
               dataKey="name"
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fontSize: 11, fill: AXIS_TICK }}
+              tick={{ fontSize: tokens.fontSizeS, fill: AXIS_TICK }}
               axisLine={{ stroke: AXIS_LINE }}
               tickLine={false}
             />

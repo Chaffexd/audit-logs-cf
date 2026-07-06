@@ -1,9 +1,10 @@
 import { Paragraph, TextLink, Note, Flex } from '@contentful/f36-components';
+import tokens from '@contentful/f36-tokens';
 
 const LocalhostWarning = () => {
   return (
     <Flex marginTop="spacingXl" justifyContent="center">
-      <Note title="App running outside of Contentful" style={{ maxWidth: '800px' }}>
+      <Note title="App running outside of Contentful" style={{ maxWidth: tokens.contentWidthText }}>
         <Paragraph>
           Contentful Apps need to run inside the Contentful web app to function properly. Install
           the app into a space and render your app into one of the{' '}

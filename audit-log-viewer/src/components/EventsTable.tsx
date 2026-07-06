@@ -34,7 +34,7 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
           {pageEvents.map((e, i) => (
             <Table.Row key={`${e.time}-${e.entityId}-${i}`}>
               <Table.Cell>
-                <Text fontColor="gray700" style={{ whiteSpace: 'nowrap' }}>
+                <Text fontColor="colorTextMid" style={{ whiteSpace: 'nowrap' }}>
                   {e.timeIso.replace('T', ' ').slice(0, 19)}
                 </Text>
               </Table.Cell>
@@ -51,7 +51,7 @@ export const EventsTable = ({ events }: { events: AuditEvent[] }) => {
               </Table.Cell>
               <Table.Cell>{e.spaceName || '—'}</Table.Cell>
               <Table.Cell>
-                <Text fontColor="gray600" as="span">
+                <Text fontColor="colorTextLight" as="span">
                   {e.method} {e.path}
                 </Text>
                 {e.status ? ` → ${e.status}` : ''}

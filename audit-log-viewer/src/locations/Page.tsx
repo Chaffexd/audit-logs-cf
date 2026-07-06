@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
 } from '@contentful/f36-components';
+import tokens from '@contentful/f36-tokens';
 import type { PageAppSDK } from '@contentful/app-sdk';
 import { useSDK } from '@contentful/react-apps-toolkit';
 import { EventsTable } from '../components/EventsTable';
@@ -44,7 +45,7 @@ const Page = () => {
   );
 
   return (
-    <Box padding="spacingXl" style={{ width: '100%' }}>
+    <Box padding="spacingXl" style={{ width: tokens.contentWidthFull }}>
       <Heading as="h1">Audit logs</Heading>
       <Text fontColor="gray600">
         Who did what, when — read from your audit-log bucket. Log files cover full days (UTC) and
