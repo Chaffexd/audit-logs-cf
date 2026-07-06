@@ -1,4 +1,5 @@
 import { Box, Flex, Subheading } from '@contentful/f36-components';
+import tokens from '@contentful/f36-tokens';
 import { useMemo, type ReactNode } from 'react';
 import {
   Bar,
@@ -14,26 +15,16 @@ import {
 } from 'recharts';
 import { eventsPerDay, topBy, type AuditEvent } from '../lib/events';
 
-// Colors below are the reference categorical palette from the dataviz skill
-// (references/palette.md), validated with scripts/validate_palette.js for
-// this light surface: `node validate_palette.js "#2a78d6,#4a3aa7" --mode light`
-// -> lightness band PASS, chroma floor PASS, CVD separation PASS (worst
-// adjacent ΔE 16.6 deutan / 32.6 normal), contrast vs surface PASS (both
-// >= 3:1). Each chart below is an independent single-series chart, so per
-// the skill's color formula a lone series needs no legend — the card title
-// already names it.
-const LINE = '#2a78d6'; // categorical slot 1 (blue)
-const BAR_A = '#2a78d6'; // categorical slot 1 (blue) — Top actors
-const BAR_B = '#4a3aa7'; // categorical slot 5 (violet) — Actions
+const LINE = tokens.datavizCategorical1Default;
+const BAR_A = tokens.datavizCategorical1Default;
+const BAR_B = tokens.datavizCategorical2Default;
 
-// Chart chrome & ink tokens (dataviz skill, references/palette.md), tuned
-// for this app's light-only Contentful surface.
-const GRIDLINE = '#e1e0d9';
-const AXIS_LINE = '#c3c2b7';
-const AXIS_TICK = '#898781';
-const SURFACE = '#fcfcfb';
-const INK_PRIMARY = '#0b0b0b';
-const CURSOR_WASH = 'rgba(11,11,11,0.04)';
+const GRIDLINE = tokens.datavizChartGridline;
+const AXIS_LINE = tokens.colorElementMid;
+const AXIS_TICK = tokens.datavizAxisLabels;
+const SURFACE = tokens.colorElementLightest;
+const INK_PRIMARY = tokens.colorBlack;
+const CURSOR_WASH = 'rgba(12,20,28,0.04)';
 
 const tooltipContentStyle: React.CSSProperties = {
   background: SURFACE,
