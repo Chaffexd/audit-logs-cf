@@ -37,7 +37,12 @@ restricted, admin-only space.**
 |---|---|---|---|---|
 | `s3` (default) | ListObjectsV2 (AWS SDK v3) | presigned GET, 15 min | `awsAccessKeyId` + `awsSecretAccessKey` (optional STS role) | **verified live** |
 | `azure` | List Blobs REST + container SAS | per-blob SAS, 15 min | `azureAccountKey` | implemented + unit-tested, **not yet verified against live storage** |
-| `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | implemented + unit-tested, **not yet verified against live storage** |
+| `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | **verified live** (2026-07-06: list + signed-URL download against a real bucket) |
+
+One live-verification finding baked into the code: the Functions runtime
+rejects calls to a detached `fetch` reference ("Illegal invocation") — both
+providers wrap it. Azure shares that code path but has not itself been run
+against live storage yet.
 
 Azure and GCS are built on plain `fetch` + WebCrypto (no provider SDKs) with
 signing verified in unit tests against an independent implementation. Until a

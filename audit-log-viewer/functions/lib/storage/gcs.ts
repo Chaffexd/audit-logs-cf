@@ -139,7 +139,7 @@ export class GcsLogStorage implements LogStorageProvider {
     private readonly cfg: GcsConfig,
     deps: Deps = {},
   ) {
-    this.fetchFn = deps.fetchFn ?? fetch;
+    this.fetchFn = deps.fetchFn ?? ((input, init) => fetch(input, init)); // wrapped: detached fetch throws Illegal invocation in the workerd runtime
     this.now = deps.now ?? (() => new Date());
     this.key = JSON.parse(cfg.gcsServiceAccountKey) as GcsKey; // shape pre-validated by readConfig
   }

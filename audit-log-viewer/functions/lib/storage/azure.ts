@@ -92,7 +92,7 @@ export class AzureLogStorage implements LogStorageProvider {
     if (!/^[a-z0-9]{3,24}$/.test(cfg.azureAccountName)) {
       throw new Error('azureAccountName must be 3-24 lowercase letters/digits');
     }
-    this.fetchFn = deps.fetchFn ?? fetch;
+    this.fetchFn = deps.fetchFn ?? ((input, init) => fetch(input, init)); // wrapped: detached fetch throws Illegal invocation in the workerd runtime
     this.now = deps.now ?? (() => new Date());
   }
 

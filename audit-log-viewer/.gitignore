@@ -4,3 +4,5 @@ build
 .env.local
 *_accessKeys.csv
 contentful-audit-*.json
+# GCP service-account keys — never commit
+coffee-review-*.json
