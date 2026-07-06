@@ -31,7 +31,8 @@
     "build:functions": "contentful-app-scripts build-functions --ci",
     "configure-app": "node scripts/configure-app.mjs",
     "invoke": "node scripts/invoke-action.mjs",
-    "install-app": "node scripts/install-app.mjs"
+    "install-app": "node scripts/install-app.mjs",
+    "set-app-icon": "node scripts/set-app-icon.mjs"
   },
   "eslintConfig": {
     "extends": "react-app"

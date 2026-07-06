@@ -256,6 +256,8 @@ npm run create-app-definition   # name: Audit Log Viewer; locations: Page + App 
 # you would otherwise enter on the app configuration screen
 npm run build && npm run upload # bundles frontend + function, activates
 npm run configure-app           # installation parameters + app action
+npm run set-app-icon            # app icon from assets/logo.png (AppDetails
+                                # wants a data URI, not raw base64)
 ```
 
 ## Install & configure
