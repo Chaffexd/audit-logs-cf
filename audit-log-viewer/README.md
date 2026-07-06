@@ -36,19 +36,17 @@ restricted, admin-only space.**
 | provider | list mechanism | browser URLs | credentials (Secret params) | status |
 |---|---|---|---|---|
 | `s3` (default) | ListObjectsV2 (AWS SDK v3) | presigned GET, 15 min | `awsAccessKeyId` + `awsSecretAccessKey` (optional STS role) | **verified live** |
-| `azure` | List Blobs REST + container SAS | per-blob SAS, 15 min | `azureAccountKey` | implemented + unit-tested, **not yet verified against live storage** |
+| `azure` | List Blobs REST + container SAS | per-blob SAS, 15 min | `azureAccountKey` | **verified live** (2026-07-06: listing + SAS download against a real storage account) |
 | `gcs` | JSON API + OAuth JWT grant | V4 signed URLs, 15 min | `gcsServiceAccountKey` (JSON) | **verified live** (2026-07-06: listing, signed-URL download and in-app browser view against a real bucket) |
 
-One live-verification finding baked into the code: the Functions runtime
+Two live-verification findings baked into the code: the Functions runtime
 rejects calls to a detached `fetch` reference ("Illegal invocation") — both
-providers wrap it. Azure shares that code path but has not itself been run
-against live storage yet.
+providers wrap it — and Azure prefixes its XML responses with a UTF-8 BOM,
+which is stripped before parsing.
 
-Azure and GCS are built on plain `fetch` + WebCrypto (no provider SDKs) with
-signing verified in unit tests against an independent implementation. Until a
-live verification run happens, treat them as beta: the first real installation
-should smoke-test with `npm run invoke` and report errors (the Function logs
-name the failing stage).
+All three providers are built on plain `fetch` + WebCrypto (no provider
+SDKs; S3 uses the AWS SDK) and have been verified against live storage:
+listing, time-limited URL minting, and download.
 
 ## AWS SDK compatibility in the Contentful Functions runtime
 

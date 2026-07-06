@@ -133,7 +133,9 @@ export class AzureLogStorage implements LogStorageProvider {
         const detail = azureErrorDetail(await res.text());
         throw new Error(`Azure list failed: HTTP ${res.status}${detail ? ` — ${detail}` : ''}`);
       }
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/xml');
+      // Azure prefixes its XML with a UTF-8 BOM, which xmldom rejects.
+      const xml = (await res.text()).replace(/^\uFEFF/, '');
+      const doc = new DOMParser().parseFromString(xml, 'text/xml');
       const blobs = doc.getElementsByTagName('Blob');
       for (let i = 0; i < blobs.length; i++) {
         const blob = blobs.item(i);

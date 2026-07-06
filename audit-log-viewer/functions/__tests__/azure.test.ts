@@ -19,7 +19,8 @@ const cfg: AzureConfig = {
 
 const key = (yyyymmdd: string) => `contentful-audit-org1-${yyyymmdd}T040000000Z.json`;
 
-const listXml = (names: string[], nextMarker = '') => `<?xml version="1.0" encoding="utf-8"?>
+// Real Azure responses carry a leading UTF-8 BOM — reproduce it in the fakes.
+const listXml = (names: string[], nextMarker = '') => `\uFEFF<?xml version="1.0" encoding="utf-8"?>
 <EnumerationResults ServiceEndpoint="https://acct.blob.core.windows.net/" ContainerName="logs">
   <Blobs>${names
     .map(
