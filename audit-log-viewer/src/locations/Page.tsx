@@ -45,16 +45,15 @@ const Page = () => {
   );
 
   return (
-    <Box padding="spacingXl" style={{ width: tokens.contentWidthFull }}>
-      <Heading as="h1">Audit logs</Heading>
-      <Text fontColor="gray600">
-        Who did what, when — read from your audit-log bucket. Log files cover full days (UTC) and
-        are delivered daily, so the most recent complete day is usually yesterday.
+    <Box padding="spacingXl" style={{ width: '100%', minHeight: '100vh', backgroundColor: tokens.colorWhite }}>
+<Heading as="h1" marginBottom="none">Audit Log Viewer</Heading>
+      <Text style={{ color: tokens.colorTextMid }}>
+        Track who made changes across your organization — browse by date range to get started.
       </Text>
 
       <Flex gap="spacingM" alignItems="flex-end" marginTop="spacingL" marginBottom="spacingL">
         <FormControl marginBottom="none">
-          <FormControl.Label>From</FormControl.Label>
+          <FormControl.Label>Start date</FormControl.Label>
           <TextInput
             type="date"
             value={startDate}
@@ -62,7 +61,7 @@ const Page = () => {
           />
         </FormControl>
         <FormControl marginBottom="none">
-          <FormControl.Label>To</FormControl.Label>
+          <FormControl.Label>End date</FormControl.Label>
           <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </FormControl>
         <Button
@@ -77,54 +76,8 @@ const Page = () => {
             load(startDate, endDate);
           }}
         >
-          Load logs
+          Apply
         </Button>
-        {state.status === 'ready' && (
-          <>
-            <FormControl marginBottom="none">
-              <FormControl.Label>Search</FormControl.Label>
-              <TextInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Entity ID, path, actor…"
-                style={{ minWidth: 220 }}
-              />
-            </FormControl>
-            <FormControl marginBottom="none">
-              <FormControl.Label>Space</FormControl.Label>
-              <Select value={space} onChange={(e) => setSpace(e.target.value)}>
-                <Select.Option value="">All spaces</Select.Option>
-                {spaceOptions.map(([id, name]) => (
-                  <Select.Option key={id} value={id}>
-                    {name}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl marginBottom="none">
-              <FormControl.Label>Actor</FormControl.Label>
-              <Select value={actor} onChange={(e) => setActor(e.target.value)}>
-                <Select.Option value="">All actors</Select.Option>
-                {actors.map((a) => (
-                  <Select.Option key={a} value={a}>
-                    {a}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl marginBottom="none">
-              <FormControl.Label>Action</FormControl.Label>
-              <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
-                <Select.Option value="">All actions</Select.Option>
-                {activities.map((a) => (
-                  <Select.Option key={a} value={a}>
-                    {a}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
-          </>
-        )}
       </Flex>
 
       {state.status === 'loading' && (
@@ -132,8 +85,8 @@ const Page = () => {
           <Spinner />
           <Text>
             {state.total === 0
-              ? 'Listing log files…'
-              : `Fetching log files ${state.done}/${state.total}…`}
+              ? 'Loading…'
+              : `Loading logs… (${state.done} of ${state.total})`}
           </Text>
         </Flex>
       )}
@@ -163,9 +116,35 @@ const Page = () => {
             <>
               <ChartsPanel events={filtered} />
               <Box marginTop="spacingL">
-                <Text as="p" fontColor="gray600" marginBottom="spacingM">
-                  {filtered.length} event{filtered.length === 1 ? '' : 's'}
-                </Text>
+                <Flex gap="spacingS" marginBottom="spacingM" alignItems="center">
+                  <TextInput
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search by actor, entity, path…"
+                    style={{ flex: 1 }}
+                  />
+                  <Select value={space} onChange={(e) => setSpace(e.target.value)}>
+                    <Select.Option value="">Space</Select.Option>
+                    {spaceOptions.map(([id, name]) => (
+                      <Select.Option key={id} value={id}>{name}</Select.Option>
+                    ))}
+                  </Select>
+                  <Select value={actor} onChange={(e) => setActor(e.target.value)}>
+                    <Select.Option value="">Actor</Select.Option>
+                    {actors.map((a) => (
+                      <Select.Option key={a} value={a}>{a}</Select.Option>
+                    ))}
+                  </Select>
+                  <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
+                    <Select.Option value="">Action</Select.Option>
+                    {activities.map((a) => (
+                      <Select.Option key={a} value={a}>{a}</Select.Option>
+                    ))}
+                  </Select>
+                  <Text style={{ color: tokens.colorTextLight, whiteSpace: 'nowrap' }}>
+                    {filtered.length} event{filtered.length === 1 ? '' : 's'}
+                  </Text>
+                </Flex>
                 <EventsTable events={filtered} />
               </Box>
             </>

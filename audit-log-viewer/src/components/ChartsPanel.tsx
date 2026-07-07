@@ -15,16 +15,17 @@ import {
 } from 'recharts';
 import { eventsPerDay, topBy, type AuditEvent } from '../lib/events';
 
-const LINE = tokens.datavizCategorical1Default;
-const BAR_A = tokens.datavizCategorical1Default;
-const BAR_B = tokens.datavizCategorical2Default;
+const t = tokens as unknown as Record<string, string>;
+const LINE = t.colorDatavizCategorical1Default;
+const BAR_A = t.colorDatavizCategorical1Default;
+const BAR_B = t.colorDatavizCategorical2Default;
 
-const GRIDLINE = tokens.datavizChartGridline;
+const GRIDLINE = t.colorDatavizChartGridline;
 const AXIS_LINE = tokens.colorElementMid;
-const AXIS_TICK = tokens.datavizAxisLabels;
+const AXIS_TICK = t.colorDatavizAxisLabels;
 const SURFACE = tokens.colorElementLightest;
 const INK_PRIMARY = tokens.colorBlack;
-const CURSOR_WASH = 'rgba(12,20,28,0.04)';
+const CURSOR_WASH = tokens.colorElementLight;
 
 const tooltipContentStyle: React.CSSProperties = {
   background: SURFACE,
@@ -45,13 +46,13 @@ const makeTooltip =
   ({ active, payload, label }: TooltipContentProps) => {
     if (!active || !payload?.length) return null;
     return (
-      <div style={tooltipContentStyle}>
+      <Box style={tooltipContentStyle}>
         <Flex alignItems="center" gap="spacingXs">
           <span style={{ display: 'inline-block', width: 10, height: 2, background: color, borderRadius: 1 }} />
           <strong style={{ color: INK_PRIMARY, fontSize: tokens.fontSizeM }}>{payload[0]?.value}</strong>
         </Flex>
-        <div style={{ color: AXIS_TICK, fontSize: tokens.fontSizeS, marginTop: tokens.spacing2Xs }}>{label}</div>
-      </div>
+        <Box style={{ color: AXIS_TICK, fontSize: tokens.fontSizeS, marginTop: tokens.spacing2Xs }}>{label}</Box>
+      </Box>
     );
   };
 
@@ -61,7 +62,7 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => (
     style={{ border: `1px solid ${tokens.colorElementMid}`, borderRadius: tokens.borderRadiusMedium, flex: '1 1 320px', minWidth: 320 }}
   >
     <Subheading marginBottom="spacingS">{title}</Subheading>
-    <div style={{ width: '100%', height: 220 }}>{children}</div>
+    <Box style={{ width: '100%', height: 220 }}>{children}</Box>
   </Box>
 );
 
