@@ -11,6 +11,7 @@ import {
   Textarea,
   TextInput,
 } from '@contentful/f36-components';
+import tokens from '@contentful/f36-tokens';
 import type { ConfigAppSDK } from '@contentful/app-sdk';
 import { useSDK } from '@contentful/react-apps-toolkit';
 import {
@@ -63,11 +64,11 @@ const corsRule = JSON.stringify(
 const Code = ({ children }: { children: string }) => (
   <pre
     style={{
-      background: '#F7F9FA',
-      border: '1px solid #E7EBEE',
-      borderRadius: 6,
-      padding: 12,
-      fontSize: 12,
+      background: tokens.colorElementLightest,
+      border: `1px solid ${tokens.colorElementLight}`,
+      borderRadius: tokens.borderRadiusMedium,
+      padding: tokens.spacingS,
+      fontSize: tokens.fontSizeS,
       overflowX: 'auto',
       whiteSpace: 'pre-wrap',
     }}
@@ -76,10 +77,23 @@ const Code = ({ children }: { children: string }) => (
   </pre>
 );
 
+const SECRET_KEYS = new Set<string>(Object.values(SECRET_FIELDS).flat());
+
 const ConfigScreen = () => {
   const sdk = useSDK<ConfigAppSDK>();
   const [form, setForm] = useState<ConfigFormState>(emptyConfigForm());
   const [saved, setSaved] = useState<Record<string, unknown>>({});
+  const [restoredFromBackup, setRestoredFromBackup] = useState(false);
+
+  const backupKey = `audit-log-config-${sdk.ids.space}-${sdk.ids.app}`;
+
+  const writeBackup = useCallback((params: Record<string, string>) => {
+    const safe: Record<string, string> = {};
+    for (const [k, v] of Object.entries(params)) {
+      if (!SECRET_KEYS.has(k)) safe[k] = v;
+    }
+    localStorage.setItem(backupKey, JSON.stringify(safe));
+  }, [backupKey]);
 
   const onConfigure = useCallback(async () => {
     const missing = missingRequiredParameters(form, saved);
@@ -88,8 +102,10 @@ const ConfigScreen = () => {
       return false;
     }
     const currentState = await sdk.app.getCurrentState();
-    return { parameters: buildParametersOnSave(form, saved), targetState: currentState };
-  }, [form, saved, sdk]);
+    const parameters = buildParametersOnSave(form, saved);
+    writeBackup(parameters);
+    return { parameters, targetState: currentState };
+  }, [form, saved, sdk, writeBackup]);
 
   useEffect(() => {
     sdk.app.onConfigure(() => onConfigure());
@@ -98,13 +114,12 @@ const ConfigScreen = () => {
   useEffect(() => {
     (async () => {
       const current = (await sdk.app.getParameters()) as Record<string, string> | null;
-      if (current) {
+      if (current && Object.keys(current).length > 0) {
         setSaved(current);
-        const secretKeys = new Set<string>(Object.values(SECRET_FIELDS).flat());
         const next = emptyConfigForm();
         next.provider = (['s3', 'azure', 'gcs'] as const).includes(current.provider as Provider) ? (current.provider as Provider) : 's3';
         for (const key of Object.keys(next) as Array<keyof ConfigFormState>) {
-          if (key === 'provider' || secretKeys.has(key)) continue;
+          if (key === 'provider' || SECRET_KEYS.has(key)) continue;
           const value = current[key];
           if (typeof value === 'string') {
             (next as unknown as Record<string, string>)[key] = value;
@@ -112,10 +127,31 @@ const ConfigScreen = () => {
         }
         // secrets stay blank — placeholder tells the installer a value is stored
         setForm(next);
+        writeBackup(current);
+      } else {
+        // Params are empty — check for a local backup (e.g. after a bundle update wiped them)
+        const raw = localStorage.getItem(backupKey);
+        if (raw) {
+          try {
+            const backup = JSON.parse(raw) as Record<string, string>;
+            const next = emptyConfigForm();
+            next.provider = (['s3', 'azure', 'gcs'] as const).includes(backup.provider as Provider) ? (backup.provider as Provider) : 's3';
+            for (const key of Object.keys(next) as Array<keyof ConfigFormState>) {
+              if (key === 'provider' || SECRET_KEYS.has(key)) continue;
+              if (typeof backup[key] === 'string') {
+                (next as unknown as Record<string, string>)[key] = backup[key];
+              }
+            }
+            setForm(next);
+            setRestoredFromBackup(true);
+          } catch {
+            // Corrupted backup — ignore
+          }
+        }
       }
       sdk.app.setReady();
     })();
-  }, [sdk]);
+  }, [sdk, backupKey, writeBackup]);
 
   const set = (key: keyof ConfigFormState) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -123,9 +159,16 @@ const ConfigScreen = () => {
 
   return (
     <Flex justifyContent="center">
-      <Box padding="spacingXl" style={{ maxWidth: 720, width: '100%' }}>
+      <Box padding="spacingXl" style={{ maxWidth: tokens.contentWidthText, width: '100%' }}>
         <Heading as="h1">Audit Log Viewer configuration</Heading>
-        <Note variant="primary" title="Security model">
+        {restoredFromBackup && (
+          <Note variant="warning" title="Configuration restored from local backup" marginBottom="spacingL">
+            Your saved configuration was cleared — likely by a recent app update. Non-secret fields
+            have been restored from your browser&apos;s local backup. Re-enter your credentials and
+            save to confirm.
+          </Note>
+        )}
+        <Note variant="primary" title="Security model" marginBottom="spacingL">
           <Text as="p">
             Storage credentials are stored as secure installation parameters and are only readable by
             the app&apos;s server-side Function. The browser only ever receives short-lived,
@@ -137,7 +180,7 @@ const ConfigScreen = () => {
           </Text>
         </Note>
 
-        <FormControl isRequired marginTop="spacingL">
+        <FormControl isRequired>
           <FormControl.Label>Storage provider</FormControl.Label>
           <Select
             value={form.provider}
@@ -155,7 +198,7 @@ const ConfigScreen = () => {
 
         {form.provider === 's3' && (
           <>
-            <FormControl isRequired marginTop="spacingL">
+            <FormControl isRequired>
               <FormControl.Label>S3 bucket name</FormControl.Label>
               <TextInput value={form.bucketName} onChange={set('bucketName')} />
             </FormControl>
@@ -165,8 +208,8 @@ const ConfigScreen = () => {
             </FormControl>
           </>
         )}
-        <FormControl>
-          <FormControl.Label>Key prefix (optional)</FormControl.Label>
+        <FormControl isOptional>
+          <FormControl.Label>Key prefix</FormControl.Label>
           <TextInput value={form.prefix} onChange={set('prefix')} placeholder="audit/" />
           <FormControl.HelpText>
             Only needed if your audit files live under a folder. Must end with /
@@ -247,24 +290,21 @@ const ConfigScreen = () => {
           </>
         )}
 
-        <Note variant="warning" title="After app updates">
-          Contentful clears this app&apos;s saved parameters when a new app bundle is activated.
-          After updating the app, revisit this screen and save the configuration again (secrets
-          must be re-entered if the fields show as unsaved).
-        </Note>
-
         {form.provider === 's3' && (
           <>
-            <FormControl>
-              <FormControl.Label>IAM role ARN to assume (optional, recommended)</FormControl.Label>
+            <FormControl isOptional>
+              <FormControl.Label>IAM role ARN to assume</FormControl.Label>
               <TextInput
                 value={form.roleArn}
                 onChange={set('roleArn')}
                 placeholder="arn:aws:iam::123456789012:role/contentful-audit-log-reader"
               />
+              <FormControl.HelpText>
+                Recommended. Using a role instead of long-lived access keys limits the blast radius if credentials are rotated or leaked.
+              </FormControl.HelpText>
             </FormControl>
-            <FormControl>
-              <FormControl.Label>STS external ID (optional)</FormControl.Label>
+            <FormControl isOptional>
+              <FormControl.Label>STS external ID</FormControl.Label>
               <TextInput value={form.externalId} onChange={set('externalId')} />
             </FormControl>
           </>
